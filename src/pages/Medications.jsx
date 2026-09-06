@@ -106,7 +106,7 @@ export default function Medications() {
     setAppointments(prev => prev.filter(a => a.id !== id));
   }
 
-  function addNotification(msg, color = 'cyan') {
+  function addToast(msg, color = 'cyan') {
     const n = { id: uid(), msg, color };
     setNotifications(prev => [...prev, n]);
     setTimeout(() => setNotifications(prev => prev.filter(x => x.id !== n.id)), 4000);
@@ -139,7 +139,7 @@ export default function Medications() {
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, padding: '8px 12px', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {TABS.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)} style={{ padding: '8px 14px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', transition: 'all .2s', background: tab === t.id ? 'rgba(0,200,150,0.15)' : 'var(--bg-card)', color: tab === t.id ? '#00c896' : 'var(--text-muted)', border: 1px solid  }}>
+          <button key={t.id} onClick={() => setTab(t.id)} style={{ padding: '8px 14px', borderRadius: 10, border: `1px solid ${tab === t.id ? 'rgba(0,200,150,0.2)' : 'var(--border-color)'}` }}>
             <span style={{ marginLeft: 4 }}>{t.icon}</span> {t.label}
           </button>
         ))}
@@ -165,10 +165,10 @@ export default function Medications() {
       </div>
 
       {/* Modals */}
-      {modal === 'addMed' && <AddMedModal med={editMed ? meds.find(m => m.id === editMed) : null} onSave={addMed} onClose={() => { setModal(null); setEditMed(null); }} searchDrug={searchDrug} setSearchDrug={setSearchDrug} drugSuggestions={drugSuggestions} />}
+      {modal === 'addMed' && <AddMedModal med={editMed ? meds.find(m => m.id === editMed) : null} onSave={addMed} onClose={() => { setModal(null); setEditMed(null); }} />}
 
 
-      <input type='file' id='med-import-file' accept='.json' style='display:none' onChange={(e) => { if (e.target.files[0]) importMedData(e.target.files[0]).then(() => { setMeds(getMeds()); setDoses(getDoses()); setCfg(getConfig()); addNotification('تم استيراد البيانات بنجاح', 'cyan'); }); }} />
+      <input type='file' id='med-import-file' accept='.json' style='display:none' onChange={(e) => { if (e.target.files[0]) importMedData(e.target.files[0]).then(() => { setMeds(getMeds()); setDoses(getDoses()); setCfg(getConfig()); addToast('تم استيراد البيانات بنجاح', 'cyan'); }); }} />
     </div>
   );
 }
@@ -182,8 +182,8 @@ function DashboardTab({ meds, doses, takenCount, totalCount, pct, overallPct, ne
       {/* Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
         {[
-          { v: ${pct}%, l: 'التزام اليوم', c: '#00b4d8' },
-          { v: ${takenCount}/, l: 'جرعات اليوم', c: '#ffa832' },
+          { v: `${pct}%`, l: 'التزام اليوم', c: '#00b4d8' },
+          { v: `${takenCount}/${totalCount}`, l: 'جرعات اليوم', c: '#ffa832' },
           { v: meds.filter(m => m.active).length, l: 'أدوية نشطة', c: '#00c896' },
         ].map((s, i) => (
           <div key={i} style={{ padding: '14px 8px', borderRadius: 14, textAlign: 'center', background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
@@ -209,7 +209,7 @@ function DashboardTab({ meds, doses, takenCount, totalCount, pct, overallPct, ne
       {lowMeds.length > 0 && (
         <div style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(255,168,50,0.08)', border: '1px solid rgba(255,168,50,0.15)', marginBottom: 8 }}>
           <span style={{ marginRight: 6 }}>📦</span>
-          <b>{lowMeds.map(m => ${m.name} ()).join('، ')}</b> حبات قليلة — اطلب الوصفة
+          <b>{lowMeds.map(m => `${m.name} (${m.pillsLeft})`).join('، ')}</b> حبات قليلة — اطلب الوصفة
         </div>
       )}
 
@@ -237,7 +237,7 @@ function DashboardTab({ meds, doses, takenCount, totalCount, pct, overallPct, ne
           <div style={{ width: 80, height: 80, position: 'relative' }}>
             <svg viewBox='0 0 100 100' style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
               <circle cx='50' cy='50' r='42' fill='none' stroke='rgba(255,255,255,0.03)' strokeWidth='5' />
-              <circle cx='50' cy='50' r='42' fill='none' stroke='url(#rg)' strokeWidth='5' strokeLinecap='round' strokeDasharray={${2*Math.PI*42}} strokeDashoffset={${2*Math.PI*42*(1-overallPct/100)}} />
+              <circle cx='50' cy='50' r='42' fill='none' stroke='url(#rg)' strokeWidth='5' strokeLinecap='round' strokeDasharray={2*Math.PI*42} strokeDashoffset={2*Math.PI*42*(1-overallPct/100)} />
               <defs><linearGradient id='rg' x1='0%' y1='0%' x2='100%'><stop offset='0%' stopColor='#00b4d8' /><stop offset='100%' stopColor='#00c896' /></linearGradient></defs>
             </svg>
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
@@ -255,7 +255,7 @@ function DashboardTab({ meds, doses, takenCount, totalCount, pct, overallPct, ne
                     <span style={{ fontWeight: 800, color: mp >= 80 ? '#00c896' : mp >= 50 ? '#ffa832' : '#ef4444' }}>{mp}%</span>
                   </div>
                   <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.04)', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', borderRadius: 3, width: ${mp}%, background: mp >= 80 ? 'linear-gradient(90deg,#00c896,#90e0ef)' : mp >= 50 ? 'linear-gradient(90deg,#ffa832,#ff6b35)' : 'linear-gradient(90deg,#ef4444,#ff6b35)' }} />
+                    <div style={{ height: '100%', borderRadius: 3, width: `${mp}%`, background: mp >= 80 ? 'linear-gradient(90deg,#00c896,#90e0ef)' : mp >= 50 ? 'linear-gradient(90deg,#ffa832,#ff6b35)' : 'linear-gradient(90deg,#ef4444,#ff6b35)' }} />
                   </div>
                 </div>
               );

@@ -49,7 +49,7 @@ export function generateDoses(med) {
       if (cycleDay >= (med.cycleOn || 14)) continue;
     }
     med.doseTimes.forEach(time => {
-      const doseId = ${med.id}__;
+      const doseId = med.id + '_' + dateStr + '_' + time;
       if (!doses.find(x => x.id === doseId)) {
         doses.push({ id: doseId, medId: med.id, date: dateStr, time, pills: med.pillsPerDose, status: 'pending', createdAt: new Date().toISOString() });
       }
@@ -60,8 +60,8 @@ export function generateDoses(med) {
 }
 
 export function checkInteractions(medName1, medName2) {
-  const key1 = ${medName1}+;
-  const key2 = ${medName2}+;
+  const key1 = medName1 + '+' + medName2;
+  const key2 = medName2 + '+' + medName1;
   return INTERACTION_MAP[key1] || INTERACTION_MAP[key2] || null;
 }
 
@@ -76,7 +76,6 @@ export function checkAllInteractions(newMedName) {
   return results;
 }
 
-export function calcPillsLeft(med) { return med.pillsLeft || 0; }
 export function calcDaysLeft(med) {
   if (!med.pillsPerDose || !med.dosesPerDay) return '--';
   return Math.floor((med.pillsLeft || 0) / (med.pillsPerDose * med.dosesPerDay));
@@ -87,6 +86,7 @@ export function calcAdherence(medId) {
   if (!doses.length) return 0;
   return Math.round(doses.filter(d => d.status === 'taken').length / doses.length * 100);
 }
+
 export function calcOverallAdherence() {
   const doses = getDoses().filter(d => d.status !== 'pending');
   if (!doses.length) return 0;
@@ -96,15 +96,15 @@ export function calcOverallAdherence() {
 export function timeToMin(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
 export function formatRemaining(min) {
   if (min <= 0) return 'الآن!';
-  if (min > 60) return ${Math.floor(min / 60)} ساعة و  دقيقة;
-  return ${min} دقيقة;
+  if (min > 60) return Math.floor(min / 60) + ' ساعة و ' + (min % 60) + ' دقيقة';
+  return min + ' دقيقة';
 }
 
 export function exportMedData() {
   const data = { meds: getMeds(), doses: getDoses(), config: getConfig(), patients: getPatients(), health: getHealthMetrics(), appointments: getAppointments(), emergency: getEmergency(), exportDate: new Date().toISOString() };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = med_backup_.json; a.click();
+  a.download = 'med_backup_' + new Date().toISOString().split('T')[0] + '.json'; a.click();
 }
 
 export function importMedData(file) {
@@ -128,5 +128,5 @@ export function importMedData(file) {
 }
 
 export function getReminderText(dose, med) {
-  return ${med?.name || 'دواء'} - الجرعة في  -  حبة - ;
+  return (med?.name || 'دواء') + ' - الجرعة في ' + dose.time + ' - ' + dose.pills + ' حبة - ' + (med?.instructions || '');
 }
