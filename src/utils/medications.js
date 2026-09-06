@@ -130,3 +130,147 @@ export function importMedData(file) {
 export function getReminderText(dose, med) {
   return (med?.name || 'دواء') + ' - الجرعة في ' + dose.time + ' - ' + dose.pills + ' حبة - ' + (med?.instructions || '');
 }
+
+
+// === REFILL REMINDERS ===
+export function getRefillAlerts() {
+  const meds = getMeds().filter(m => m.active && (m.pillsLeft || 0) > 0);
+  const cfg = getConfig();
+  return meds.map(m => {
+    const daysLeft = calcDaysLeft(m);
+    const thresholdDays = 3;
+    const needsRefill = typeof daysLeft === 'number' && daysLeft <= thresholdDays;
+    return { ...m, daysLeft, needsRefill, pillStatus: (m.pillsLeft || 0) <= cfg.thresholdCrit ? 'critical' : (m.pillsLeft || 0) <= cfg.thresholdLow ? 'low' : 'ok' };
+  }).filter(m => m.needsRefill);
+}
+
+export function getRefillText(med) {
+  const daysLeft = calcDaysLeft(med);
+  if (typeof daysLeft !== 'number') return '';
+  if (daysLeft <= 0) return 'انتهى الدواء! يجب تجديد الوصفة فوراً';
+  if (daysLeft <= 1) return 'الدواء سينتهي غداً! جدد الوصفة';
+  return 'الدواء سينتهي خلال ' + daysLeft + ' أيام — جدد الوصفة';
+}
+
+// === MULTI-PATIENT SUPPORT ===
+export function getActivePatient() {
+  return load('med_active_patient', null);
+}
+export function setActivePatient(id) {
+  save('med_active_patient', id);
+}
+export function addPatient(patient) {
+  const patients = getPatients();
+  const newPatient = { id: Date.now().toString(36), ...patient, createdAt: new Date().toISOString() };
+  patients.push(newPatient);
+  savePatients(patients);
+  return newPatient;
+}
+export function updatePatient(id, data) {
+  const patients = getPatients().map(p => p.id === id ? { ...p, ...data } : p);
+  savePatients(patients);
+}
+export function deletePatient(id) {
+  const patients = getPatients().filter(p => p.id !== id);
+  savePatients(patients);
+  if (getActivePatient() === id) setActivePatient(null);
+}
+export function getPatientById(id) {
+  return getPatients().find(p => p.id === id);
+}
+
+// === PDF EXPORT ===
+export function generateReportData() {
+  const meds = getMeds();
+  const doses = getDoses();
+  const cfg = getConfig();
+  const now = new Date();
+  const weekAgo = new Date(now); weekAgo.setDate(weekAgo.getDate() - 7);
+  const weekDoses = doses.filter(d => new Date(d.date) >= weekAgo);
+  const taken = weekDoses.filter(d => d.status === 'taken').length;
+  const total = weekDoses.filter(d => d.status !== 'pending').length;
+  const adherence = total > 0 ? Math.round(taken / total * 100) : 0;
+  return { meds, doses: weekDoses, adherence, taken, total, weekStart: weekAgo.toISOString().split('T')[0], weekEnd: now.toISOString().split('T')[0] };
+}
+
+export function exportReportAsText() {
+  const r = generateReportData();
+  let txt = '═══════════════════════════════\n';
+  txt += '  تقرير الأدوية الأسبوعي\n';
+  txt += '  من: ' + r.weekStart + ' إلى: ' + r.weekEnd + '\n';
+  txt += '═══════════════════════════════\n\n';
+  txt += '📊 نسبة الالتزام: ' + r.adherence + '% (' + r.taken + '/' + r.total + ')\n\n';
+  txt += '💊 الأدوية (' + r.meds.length + '):\n';
+  r.meds.forEach(m => { txt += '  • ' + m.name + (m.nameAr ? ' (' + m.nameAr + ')' : '') + ' — ' + m.dosesPerDay + ' جرعات/يوم — ' + (m.pillsLeft || 0) + ' حبة متبقية\n'; });
+  txt += '\n⏰ الجرعات اليومية:\n';
+  const today = now.toISOString().split('T')[0];
+  const todayDoses = r.doses.filter(d => d.date === today);
+  todayDoses.forEach(d => {
+    const med = r.meds.find(m => m.id === d.medId);
+    const status = d.status === 'taken' ? '✅' : d.status === 'missed' ? '❌' : '⏳';
+    txt += '  ' + status + ' ' + d.time + ' — ' + (med?.name || '?') + ' — ' + d.pills + ' حبة\n';
+  });
+  const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'تقرير_الأدوية_' + r.weekEnd + '.txt'; a.click();
+}
+
+export function exportReportAsCSV() {
+  const r = generateReportData();
+  let csv = 'الدواء,الجرعة,التاريخ,الوقت,الحالة,الحبات\n';
+  r.doses.forEach(d => {
+    const med = r.meds.find(m => m.id === d.medId);
+    const status = d.status === 'taken' ? 'مأخوذ' : d.status === 'missed' ? 'فوات' : 'قيد الانتظار';
+    csv += (med?.name || '') + ',' + d.pills + ',' + d.date + ',' + d.time + ',' + status + ',' + d.pills + '\n';
+  });
+  const bom = '\uFEFF';
+  const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'تقرير_الأدوية_' + r.weekEnd + '.csv'; a.click();
+}
+
+
+// === CLOUD BACKUP (Firebase) ===
+export async function cloudBackup() {
+  const { db } = await import('../firebase').catch(() => ({ db: null }));
+  if (!db) throw new Error('Firebase غير متصل');
+  const { collection, addDoc, serverTimestamp } = await import('firebase/firestore');
+  const data = { meds: getMeds(), doses: getDoses(), config: getConfig(), patients: getPatients(), health: getHealthMetrics(), appointments: getAppointments(), emergency: getEmergency(), backupDate: new Date().toISOString(), device: 'electron' };
+  const docRef = await addDoc(collection(db, 'med_backups'), { ...data, createdAt: serverTimestamp() });
+  return docRef.id;
+}
+
+export async function cloudRestore(backupId) {
+  const { db } = await import('../firebase').catch(() => ({ db: null }));
+  if (!db) throw new Error('Firebase غير متصل');
+  const { doc, getDoc } = await import('firebase/firestore');
+  const docRef = doc(db, 'med_backups', backupId);
+  const snapshot = await getDoc(docRef);
+  if (!snapshot.exists()) throw new Error('النسخة الاحتياطية غير موجودة');
+  const data = snapshot.data();
+  if (data.meds) saveMeds(data.meds);
+  if (data.doses) saveDoses(data.doses);
+  if (data.config) saveConfig(data.config);
+  if (data.patients) savePatients(data.patients);
+  if (data.health) saveHealthMetrics(data.health);
+  if (data.appointments) saveAppointments(data.appointments);
+  if (data.emergency) saveEmergency(data.emergency);
+  return true;
+}
+
+// === BARCODE SCANNING ===
+export function lookupBarcode(code) {
+  const db = require('../data/drug-database').DRUG_DB;
+  return db.find(d => d.barcode === code || d.ean === code || d.code === code) || null;
+}
+
+// Manual barcode entry - no external library needed
+export function findMedBySearch(q) {
+  if (!q || q.length < 2) return [];
+  const lower = q.toLowerCase();
+  const meds = getMeds();
+  const db = require('../data/drug-database').DRUG_DB;
+  const fromDb = db.filter(d => d.name.toLowerCase().includes(lower) || (d.nameAr && d.nameAr.includes(q))).map(d => ({ source: 'db', ...d }));
+  const fromSaved = meds.filter(m => m.name.toLowerCase().includes(lower) || (m.nameAr && m.nameAr.includes(q))).map(m => ({ source: 'saved', ...m }));
+  return [...fromSaved, ...fromDb];
+}

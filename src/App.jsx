@@ -58,6 +58,7 @@ const HalalProductChecker = lazy(() => import('./pages/HalalProductChecker'));
 const KindredReminders = lazy(() => import('./pages/KindredReminders'));
 const MyLibrary = lazy(() => import('./pages/MyLibrary'));
 const Medications = lazy(() => import('./pages/Medications'));
+const MedEmergencyCard = lazy(() => import('./pages/MedEmergencyCard'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -214,6 +215,7 @@ export default function App() {
               <Route path="/kindred" element={<KindredReminders />} />
               <Route path="/my-library" element={<MyLibrary />} />
               <Route path="/medications" element={<Medications />} />
+              <Route path="/medications/emergency" element={<MedEmergencyCard />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

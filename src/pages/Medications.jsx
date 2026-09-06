@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DRUG_DB, INTERACTION_MAP } from '../data/drug-database';
-import { getMeds, saveMeds, getDoses, saveDoses, getConfig, saveConfig, getHealthMetrics, saveHealthMetrics, getAppointments, saveAppointments, getEmergency, saveEmergency, getMedById, generateDoses, checkAllInteractions, calcAdherence, calcOverallAdherence, calcDaysLeft, timeToMin, formatRemaining, exportMedData, importMedData } from '../utils/medications';
+import { getMeds, saveMeds, getDoses, saveDoses, getConfig, saveConfig, getHealthMetrics, saveHealthMetrics, getAppointments, saveAppointments, getEmergency, saveEmergency, getMedById, generateDoses, checkAllInteractions, calcAdherence, calcOverallAdherence, calcDaysLeft, timeToMin, formatRemaining, exportMedData, importMedData, getRefillAlerts, getRefillText, getPatients, savePatients, addPatient, deletePatient, getActivePatient, setActivePatient, generateReportData, exportReportAsText, exportReportAsCSV, cloudBackup, cloudRestore, findMedBySearch } from '../utils/medications';
 
 const TABS = [
   { id: 'dash', label: 'لوحة التحكم', icon: '📊' },
@@ -33,8 +33,12 @@ function today() { return new Date().toISOString().split('T')[0]; }
 export default function Medications() {
   const [tab, setTab] = useState('dash');
   const [meds, setMeds] = useState(getMeds);
+  const [showPatientPicker, setShowPatientPicker] = useState(false);
   const [doses, setDoses] = useState(getDoses);
   const [cfg, setCfg] = useState(getConfig);
+  const [patients, setPatients] = useState(getPatients);
+  const [activePatient, setActivePatientState] = useState(getActivePatient);
+  const [showPatientModal, setShowPatientModal] = useState(false);
   const [health, setHealth] = useState(getHealthMetrics);
   const [appointments, setAppointments] = useState(getAppointments);
   const [modal, setModal] = useState(null);
@@ -43,7 +47,7 @@ export default function Medications() {
   const [notifications, setNotifications] = useState([]);
 
   const persist = useCallback(() => {
-    saveMeds(meds); saveDoses(doses); saveConfig(cfg); saveHealthMetrics(health); saveAppointments(appointments);
+    saveMeds(meds); saveDoses(doses); saveConfig(cfg); saveHealthMetrics(health); saveAppointments(appointments); savePatients(patients);
   }, [meds, doses, cfg, health, appointments]);
   useEffect(() => persist(), [persist]);
 
@@ -60,6 +64,7 @@ export default function Medications() {
   const overdue = todayDoses.filter(d => d.status === 'pending' && timeToMin(d.time) < curMin);
   const lowMeds = meds.filter(m => m.pillsLeft <= cfg.thresholdLow && m.pillsLeft > 0);
   const emptyMeds = meds.filter(m => m.pillsLeft <= 0);
+  const refillAlerts = getRefillAlerts();
   const overallPct = calcOverallAdherence();
 
   function markDose(doseId, status) {
@@ -160,7 +165,7 @@ export default function Medications() {
           <HealthTab health={health} onAdd={addHealthMetric} appointments={appointments} onAddAppt={addAppointment} onDelAppt={deleteAppointment} />
         )}
         {tab === 'set' && (
-          <SettingsTab cfg={cfg} onChange={setCfg} onExport={exportMedData} onImport={() => document.getElementById('med-import-file')?.click()} />
+          <SettingsTab cfg={cfg} onChange={setCfg} onExport={exportMedData} onImport={() => document.getElementById('med-import-file')?.click()} patients={patients} setPatients={setPatients} activePatient={activePatient} setActivePatient={setActivePatientState} />
         )}
       </div>
 
@@ -451,7 +456,7 @@ function HealthTab({ health, onAdd, appointments, onAddAppt }) {
 }
 
 /* ===== Settings Tab ===== */
-function SettingsTab({ cfg, onChange, onExport, onImport }) {
+function SettingsTab({ cfg, onChange, onExport, onImport, patients, setPatients, activePatient, setActivePatient }) {
   const upd = (key, val) => onChange(prev => ({ ...prev, [key]: val }));
   return (
     <div>
@@ -500,10 +505,85 @@ function SettingsTab({ cfg, onChange, onExport, onImport }) {
           </div>
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button onClick={onExport} style={{ ...btnStyle('rgba(0,180,216,0.15)', '#00b4d8'), flex: 1, justifyContent: 'center' }}>📤 تصدير البيانات</button>
-        <button onClick={onImport} style={{ ...btnStyle('rgba(0,200,150,0.15)', '#00c896'), flex: 1, justifyContent: 'center' }}>📥 استيراد البيانات</button>
+      <div style={{ padding: 14, borderRadius: 16, background: 'var(--bg-card)', border: '1px solid var(--border-color)', marginBottom: 10 }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 10 }}>👥 المرضى</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+          <button onClick={() => setActivePatient(null)} style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid ' + (!activePatient ? 'rgba(0,200,150,0.4)' : 'var(--border-color)'), background: !activePatient ? 'rgba(0,200,150,0.1)' : 'var(--bg-card)', color: !activePatient ? '#00c896' : 'var(--text-muted)', cursor: 'pointer', fontSize: 10, fontWeight: 700, fontFamily: 'inherit' }}>الكل</button>
+          {patients.map(p => (
+            <button key={p.id} onClick={() => setActivePatient(p.id)} style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid ' + (activePatient === p.id ? 'rgba(0,200,150,0.4)' : 'var(--border-color)'), background: activePatient === p.id ? 'rgba(0,200,150,0.1)' : 'var(--bg-card)', color: activePatient === p.id ? '#00c896' : 'var(--text-muted)', cursor: 'pointer', fontSize: 10, fontWeight: 700, fontFamily: 'inherit' }}>
+              {p.name} {p.age ? '(' + p.age + ')' : ''}
+            </button>
+          ))}
+        </div>
+        <button onClick={() => { const name = prompt('اسم المريض:'); if (name) { const age = prompt('العمر:'); const allergies = prompt('الحساسيات:'); const conditions = prompt('الأمراض المزمنة:'); const newPatients = [...patients, { id: Date.now().toString(36), name, age, allergies, conditions, createdAt: new Date().toISOString() }]; setPatients(newPatients); localStorage.setItem('med_patients', JSON.stringify(newPatients)); } }} style={{ padding: '8px 14px', borderRadius: 8, border: '1px dashed rgba(0,200,150,0.3)', background: 'transparent', color: '#00c896', cursor: 'pointer', fontSize: 11, fontWeight: 700, fontFamily: 'inherit' }}>+ إضافة مريض</button>
       </div>
+      <div style={{ padding: 14, borderRadius: 16, background: 'var(--bg-card)', border: '1px solid var(--border-color)', marginBottom: 10 }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 10 }}>🆘 الطوارئ</div>
+        <a href="/medications/emergency" onClick={(e) => { e.preventDefault(); window.location.pathname = '/medications/emergency'; }} style={{ display: 'block', padding: '10px 14px', borderRadius: 10, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', color: '#ef4444', textDecoration: 'none', fontWeight: 700, fontSize: 12 }}>
+          🆘 بطاقتي الطبية للطوارئ — معلومات طبية مهمة في حالات الإسعاف
+        </a>
+      </div>
+      <div style={{ padding: 14, borderRadius: 16, background: 'var(--bg-card)', border: '1px solid var(--border-color)', marginBottom: 10 }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 10 }}>📊 التقارير</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button onClick={onExport} style={{ ...btnStyle('rgba(0,180,216,0.15)', '#00b4d8'), flex: 1, justifyContent: 'center' }}>📤 نسخ احتياطي JSON</button>
+          <button onClick={onImport} style={{ ...btnStyle('rgba(0,200,150,0.15)', '#00c896'), flex: 1, justifyContent: 'center' }}>📥 استيراد</button>
+          <button onClick={exportReportAsText} style={{ ...btnStyle('rgba(251,191,36,0.15)', '#fbbf24'), flex: 1, justifyContent: 'center' }}>📄 تقرير نصي</button>
+          <button onClick={exportReportAsCSV} style={{ ...btnStyle('rgba(139,92,246,0.15)', '#8b5cf6'), flex: 1, justifyContent: 'center' }}>📊 تصدير CSV</button>
+        </div>
+      </div>
+      <div style={{ padding: 14, borderRadius: 16, background: 'var(--bg-card)', border: '1px solid var(--border-color)', marginBottom: 10 }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 10 }}>☁️ النسخ الاحتياطي السحابي</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button onClick={async () => { try { await cloudBackup(); alert('تم النسخ الاحتياطي بنجاح!'); } catch (e) { alert('خطأ: ' + e.message); } }} style={{ ...btnStyle('rgba(99,102,241,0.15)', '#6366f1'), flex: 1, justifyContent: 'center' }}>☁️ رفع للسحابة</button>
+          <button onClick={async () => { const id = prompt('رقم النسخة الاحتياطية:'); if (id) { try { await cloudRestore(id); alert('تمت الاستعادة! أعد التشغيل'); } catch (e) { alert('خطأ: ' + e.message); } } }} style={{ ...btnStyle('rgba(244,63,94,0.15)', '#f43f5e'), flex: 1, justifyContent: 'center' }}>📥 استعادة من السحابة</button>
+        </div>
+      </div>
+      <div style={{ padding: 14, borderRadius: 16, background: 'var(--bg-card)', border: '1px solid var(--border-color)', marginBottom: 10 }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 10 }}>📷 مسح باركود</div>
+        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 8 }}>أدخل كود الدواء يدوياً أو ابحث عن اسمه:</div>
+        <BarcodeSearch />
+      </div>
+    </div>
+  );
+}
+
+/* ===== Barcode Search ===== */
+function BarcodeSearch() {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const handleSearch = (q) => {
+    setQuery(q);
+    if (q.length >= 2) {
+      setResults(findMedBySearch(q));
+    } else {
+      setResults([]);
+    }
+  };
+  const addToMeds = (item) => {
+    const newMed = { id: Date.now().toString(36), name: item.name, nameAr: item.nameAr || '', scientificName: item.scientificName || '', pillsTotal: item.pillsTotal || 30, pillsPerDose: item.pillsPerDose || 1, pillsLeft: item.pillsLeft || 30, dosesPerDay: item.dosesPerDay || 3, schedule: 'daily', doseTimes: item.doseTimes || ['08:00', '14:00', '20:00'], instructions: item.instructions || '', active: true, patientId: null, createdAt: new Date().toISOString() };
+    const meds = getMeds();
+    meds.push(newMed);
+    saveMeds(meds);
+    alert('تمت إضافة ' + item.name + '!');
+    setQuery(''); setResults([]);
+  };
+  return (
+    <div>
+      <input value={query} onChange={e => handleSearch(e.target.value)} placeholder="ابحث بالاسم أو كود الباركود..." style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 13, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box', marginBottom: 8 }} />
+      {results.length > 0 && (
+        <div style={{ maxHeight: 150, overflowY: 'auto' }}>
+          {results.map((r, i) => (
+            <div key={i} onClick={() => addToMeds(r)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: 8, background: 'rgba(0,200,150,0.04)', border: '1px solid rgba(0,200,150,0.1)', marginBottom: 4, cursor: 'pointer' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>{r.name} {r.nameAr ? '(' + r.nameAr + ')' : ''}</div>
+              <div style={{ fontSize: 9, color: r.source === 'saved' ? '#00c896' : '#fbbf24', fontWeight: 600 }}>{r.source === 'saved' ? 'مسجل' : 'قاعدة بيانات'}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {query.length >= 2 && results.length === 0 && (
+        <div style={{ fontSize: 11, color: 'var(--text-muted)', padding: 8, textAlign: 'center' }}>لا توجد نتائج — جرّب كوداً آخر أو اسم مختلف</div>
+      )}
     </div>
   );
 }
@@ -640,6 +720,7 @@ function AddMedModal({ med, onSave, onClose }) {
           </button>
         </div>
       </motion.div>
+
     </div>
   );
 }
