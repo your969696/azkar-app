@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+﻿import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from '../i18n.jsx';
@@ -35,6 +35,7 @@ const SECTIONS = [
   { path: '/halal', icon: Icons.halalFood, titleAr: 'المطاعم الحلال', color: '#00C896', bg: 'rgba(0,200,150,0.06)', category: 'halal', badge: null },
   { path: '/halal-products', icon: Icons.scanner, titleAr: 'حلال سكانر', color: '#00C896', bg: 'rgba(0,200,150,0.06)', category: 'halal', badge: 'مميز' },
   { path: '/kindred', icon: Icons.kindred, titleAr: 'صلة الرحم', color: '#00C896', bg: 'rgba(0,200,150,0.06)', category: 'more', badge: 'جديد' },
+  { path: '/medications', icon: Icons.medications, titleAr: 'تنبيهات الأدوية', color: '#00C896', bg: 'rgba(0,200,150,0.06)', category: 'more', badge: 'جديد' },
 ];
 
 const QUICK_AZKAR = [

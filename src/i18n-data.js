@@ -1,4 +1,4 @@
-export const translations = {
+﻿export const translations = {
   ar: {
     dir: "rtl",
     font: "'Cairo', sans-serif",
@@ -7,6 +7,7 @@ export const translations = {
       home: "الرئيسية", morning: "الصباح", evening: "المساء", quran: "القرآن",
       tasbih: "التسبيح", qibla: "القبلة", quiz: "اختبر", sahaba: "الصحابة",
       mosqueFinder: "مساجد", masnoonDuas: "أدعية", dateConverter: "تاريخ", islamicDays: "مناسبات", radio: "الإذاعة", puzzle: "البازل",
+      medications: 'الأدوية',
     },
     langSwitcher: { label: "اللغة", ar: "العربية", en: "English", es: "Español" },
     home: {
@@ -30,6 +31,7 @@ export const translations = {
       radio: "إذاعة القرآن",
       puzzle: "أحجية الصور",
       kindred: "صلة الرحم",
+      medications: 'تنبيهات الأدوية',
     },
     puzzle: {
       title: "أحجية الصور",
