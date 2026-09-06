@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+release2/
+release3/
+release4/
+marketing/
+*.json
+*.txt
+*.log
+temp-*
+test-*
