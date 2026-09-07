@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+﻿import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DRUG_DB, INTERACTION_MAP } from '../data/drug-database';
 import { getMeds, saveMeds, getDoses, saveDoses, getConfig, saveConfig, getHealthMetrics, saveHealthMetrics, getAppointments, saveAppointments, getEmergency, saveEmergency, getMedById, generateDoses, checkAllInteractions, calcAdherence, calcOverallAdherence, calcDaysLeft, timeToMin, formatRemaining, exportMedData, importMedData, getRefillAlerts, getRefillText, getPatients, savePatients, addPatient, deletePatient, getActivePatient, setActivePatient, generateReportData, exportReportAsText, exportReportAsCSV, cloudBackup, cloudRestore, findMedBySearch } from '../utils/medications';
@@ -173,7 +173,7 @@ export default function Medications() {
       {modal === 'addMed' && <AddMedModal med={editMed ? meds.find(m => m.id === editMed) : null} onSave={addMed} onClose={() => { setModal(null); setEditMed(null); }} />}
 
 
-      <input type='file' id='med-import-file' accept='.json' style='display:none' onChange={(e) => { if (e.target.files[0]) importMedData(e.target.files[0]).then(() => { setMeds(getMeds()); setDoses(getDoses()); setCfg(getConfig()); addToast('تم استيراد البيانات بنجاح', 'cyan'); }); }} />
+      <input type='file' id='med-import-file' accept='.json' style={{ display: 'none' }} onChange={(e) => { if (e.target.files[0]) importMedData(e.target.files[0]).then(() => { setMeds(getMeds()); setDoses(getDoses()); setCfg(getConfig()); addToast('تم استيراد البيانات بنجاح', 'cyan'); }); }} />
     </div>
   );
 }
