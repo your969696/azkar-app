@@ -591,25 +591,6 @@ function SettingsTab({ cfg, onChange, onExport, onImport, patients, setPatients,
 }
 
 
-        <div style={{ padding: 14, borderRadius: 16, background: 'var(--bg-card)', border: '1px solid var(--border-color)', marginBottom: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 10 }}>🧪 اختبار التنبيهات</div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button onClick={async () => {
-              const email = prompt('اكتب إيميلك لاختبار الإيميل:');
-              if (!email || !email.includes('@')) return;
-              const fakeMed = { name: 'Test', nameAr: 'اختبار', instructions: ' بعد الأكل' };
-              const fakeDose = { pills: 2, time: new Date().toLocaleTimeString('ar', {hour:'2-digit', minute:'2-digit'}) };
-              const ok = await sendCombinedReminderEmail([{ med: fakeMed, dose: fakeDose }], email);
-              alert(ok ? 'تم إرسال إيميل الاختبار! ✅ تحقق من صندوق الوارد' : 'فشل الإرسال ❌');
-            }} style={{ ...btnStyle('rgba(16,185,129,0.15)', '#10b981'), flex: 1, justifyContent: 'center' }}>📧 اختبار إيميل</button>
-            <button onClick={() => {
-              if ('Notification' in window) {
-                Notification.requestPermission().then(p => alert('الإذن: ' + p));
-              } else { alert('المتصفح لا يدعم الإشعارات'); }
-            }} style={{ ...btnStyle('rgba(239,68,68,0.15)', '#ef4444'), flex: 1, justifyContent: 'center' }}>🔔 اختبار تنبيه</button>
-          </div>
-          <div style={{ fontSize: 9, color: 'var(--text-muted)', marginTop: 6 }}>الإيميل يتبعت من Web3Forms — مجاني لحد 250/شهر</div>
-        </div>
 /* ===== Barcode Search ===== */
 function BarcodeSearch() {
   const [query, setQuery] = useState('');
