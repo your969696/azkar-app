@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DRUG_DB, INTERACTION_MAP } from '../data/drug-database';
-import { getMeds, saveMeds, getDoses, saveDoses, getConfig, saveConfig, getHealthMetrics, saveHealthMetrics, getAppointments, saveAppointments, getEmergency, saveEmergency, getMedById, generateDoses, checkAllInteractions, calcAdherence, calcOverallAdherence, calcDaysLeft, timeToMin, formatRemaining, exportMedData, importMedData, getRefillAlerts, getRefillText, getPatients, savePatients, addPatient, deletePatient, getActivePatient, setActivePatient, generateReportData, exportReportAsText, exportReportAsCSV, cloudBackup, cloudRestore, findMedBySearch } from '../utils/medications';
+import { getMeds, saveMeds, getDoses, saveDoses, getConfig, saveConfig, getHealthMetrics, saveHealthMetrics, getAppointments, saveAppointments, getEmergency, saveEmergency, getMedById, generateDoses, checkAllInteractions, calcAdherence, calcOverallAdherence, calcDaysLeft, timeToMin, formatRemaining, exportMedData, importMedData, getRefillAlerts, getRefillText, getPatients, savePatients, addPatient, deletePatient, getActivePatient, setActivePatient, generateReportData, exportReportAsText, exportReportAsCSV, cloudBackup, cloudRestore, findMedBySearch, checkMedReminders, requestMedNotificationPermission } from '../utils/medications';
 
 const TABS = [
   { id: 'dash', label: 'لوحة التحكم', icon: '📊' },
@@ -50,6 +50,14 @@ export default function Medications() {
     saveMeds(meds); saveDoses(doses); saveConfig(cfg); saveHealthMetrics(health); saveAppointments(appointments); savePatients(patients);
   }, [meds, doses, cfg, health, appointments]);
   useEffect(() => persist(), [persist]);
+
+  useEffect(() => {
+    requestMedNotificationPermission();
+    const check = () => { try { checkMedReminders(); } catch {} };
+    check();
+    const iv = setInterval(check, 30000);
+    return () => clearInterval(iv);
+  }, []);
 
   const todayDoses = useMemo(() => {
     const t = today();

@@ -271,3 +271,141 @@ export function findMedBySearch(q) {
   const fromSaved = meds.filter(m => m.name.toLowerCase().includes(lower) || (m.nameAr && m.nameAr.includes(q))).map(m => ({ source: 'saved', ...m }));
   return [...fromSaved, ...fromDb];
 }
+
+
+// === MEDICATION REMINDERS ENGINE ===
+const WEB3FORMS_KEY = 'd40b86cf-076a-4f00-bcfa-a7e86e876d6d';
+const MED_REMINDER_KEY = 'med_notified_doses';
+const MED_DAILY_COUNT_KEY = 'med_daily_email_count';
+
+function getNotifiedDoses() {
+  try { return JSON.parse(localStorage.getItem(MED_REMINDER_KEY) || '[]'); } catch { return []; }
+}
+function markDoseNotified(doseId) {
+  const list = getNotifiedDoses();
+  list.push({ id: doseId, time: Date.now() });
+  const dayAgo = Date.now() - 86400000;
+  const cleaned = list.filter(x => x.time > dayAgo);
+  localStorage.setItem(MED_REMINDER_KEY, JSON.stringify(cleaned));
+}
+function wasDoseNotified(doseId) {
+  return getNotifiedDoses().some(x => x.id === doseId);
+}
+function getDailyEmailCount() {
+  try {
+    const data = JSON.parse(localStorage.getItem(MED_DAILY_COUNT_KEY) || '{"date":"","count":0}');
+    const today = new Date().toISOString().split('T')[0];
+    if (data.date !== today) return 0;
+    return data.count;
+  } catch { return 0; }
+}
+function incrementDailyEmailCount() {
+  const today = new Date().toISOString().split('T')[0];
+  const count = getDailyEmailCount() + 1;
+  localStorage.setItem(MED_DAILY_COUNT_KEY, JSON.stringify({ date: today, count }));
+}
+
+export async function sendMedReminderEmail(med, dose, alertEmail) {
+  if (!alertEmail || !alertEmail.includes('@')) return false;
+  if (getDailyEmailCount() >= 5) return false;
+  try {
+    const res = await fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_KEY,
+        name: 'تنبيه دواء — ' + (med.nameAr || med.name),
+        email: alertEmail,
+        subject: '💊 تنبيه دواء — ' + (med.nameAr || med.name),
+        message: [
+          '💊 تنبيه جرعة دواء',
+          '',
+          'الدواء: ' + med.name + (med.nameAr ? ' (' + med.nameAr + ')' : ''),
+          'الجرعات: ' + dose.pills + ' حبة',
+          'الوقت: ' + dose.time,
+          'التعليمات: ' + (med.instructions || '—'),
+          'الحبات المتبقية: ' + (med.pillsLeft || 0) + ' حبة',
+          '',
+          '———',
+          'أرسلت من تطبيق مرشد الأذكار',
+        ].join('\n'),
+        from_name: 'مرشد الأذكار — تنبيه دواء',
+        _captcha: 'false',
+      }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      incrementDailyEmailCount();
+      return true;
+    }
+    return false;
+  } catch { return false; }
+}
+
+export function playReminderSound(type) {
+  if (type === 'vibrate') {
+    try { navigator.vibrate([200, 100, 200, 100, 200]); } catch {}
+    return;
+  }
+  if (type === 'silent') return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = [523, 659, 784, 1047];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.3);
+      osc.start(ctx.currentTime + i * 0.15);
+      osc.stop(ctx.currentTime + i * 0.15 + 0.3);
+    });
+  } catch {}
+}
+
+export function checkMedReminders() {
+  const doses = getDoses().filter(d => d.status === 'pending');
+  const meds = getMeds();
+  const now = new Date();
+  const curMin = now.getHours() * 60 + now.getMinutes();
+  const reminders = [];
+
+  doses.forEach(d => {
+    if (wasDoseNotified(d.id)) return;
+    const [h, m] = d.time.split(':').map(Number);
+    const doseMin = h * 60 + m;
+    const diff = doseMin - curMin;
+    if (diff <= 5 && diff >= -30) {
+      const med = meds.find(x => x.id === d.medId);
+      if (med && med.alertEnabled !== false) {
+        reminders.push({ dose: d, med, diff });
+      }
+    }
+  });
+
+  reminders.forEach(({ dose, med, diff }) => {
+    markDoseNotified(dose.id);
+    const title = diff <= 0 ? '⏰ فاتت الجرعة!' : '💊 حان وقت الدواء';
+    const body = (med.nameAr || med.name) + ' — ' + dose.pills + ' حبة — ' + dose.time;
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification(title, { body, tag: 'med-' + dose.id, icon: '/favicon.ico' }); } catch {}
+    }
+    playReminderSound(med.alertType || 'sound');
+
+    if (med.alertEnabled && med.alertEmail) {
+      sendMedReminderEmail(med, dose, med.alertEmail);
+    }
+  });
+
+  return reminders;
+}
+
+export function requestMedNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
