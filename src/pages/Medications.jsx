@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DRUG_DB, INTERACTION_MAP } from '../data/drug-database';
-import { getMeds, saveMeds, getDoses, saveDoses, getConfig, saveConfig, getHealthMetrics, saveHealthMetrics, getAppointments, saveAppointments, getEmergency, saveEmergency, getMedById, generateDoses, checkAllInteractions, calcAdherence, calcOverallAdherence, calcDaysLeft, timeToMin, formatRemaining, exportMedData, importMedData, getRefillAlerts, getRefillText, getPatients, savePatients, addPatient, deletePatient, getActivePatient, setActivePatient, generateReportData, exportReportAsText, exportReportAsCSV, cloudBackup, cloudRestore, findMedBySearch, checkMedReminders, requestMedNotificationPermission } from '../utils/medications';
+import { getMeds, saveMeds, getDoses, saveDoses, getConfig, saveConfig, getHealthMetrics, saveHealthMetrics, getAppointments, saveAppointments, getEmergency, saveEmergency, getMedById, generateDoses, checkAllInteractions, calcAdherence, calcOverallAdherence, calcDaysLeft, timeToMin, formatRemaining, exportMedData, importMedData, getRefillAlerts, getRefillText, getPatients, savePatients, addPatient, deletePatient, getActivePatient, setActivePatient, generateReportData, exportReportAsText, exportReportAsCSV, cloudBackup, cloudRestore, findMedBySearch, checkMedReminders, requestMedNotificationPermission, getPendingBatches, markBatchTaken } from '../utils/medications';
 
 const TABS = [
   { id: 'dash', label: 'لوحة التحكم', icon: '📊' },
@@ -34,6 +34,7 @@ export default function Medications() {
   const [tab, setTab] = useState('dash');
   const [meds, setMeds] = useState(getMeds);
   const [showPatientPicker, setShowPatientPicker] = useState(false);
+  const [reminderBatches, setReminderBatches] = useState({});
   const [doses, setDoses] = useState(getDoses);
   const [cfg, setCfg] = useState(getConfig);
   const [patients, setPatients] = useState(getPatients);
@@ -53,7 +54,7 @@ export default function Medications() {
 
   useEffect(() => {
     requestMedNotificationPermission();
-    const check = () => { try { checkMedReminders(); } catch {} };
+    const check = () => { try { checkMedReminders(); setReminderBatches(getPendingBatches()); } catch {} };
     check();
     const iv = setInterval(check, 30000);
     return () => clearInterval(iv);
@@ -149,6 +150,32 @@ export default function Medications() {
         </div>
       </div>
 
+      {Object.keys(reminderBatches).length > 0 && (
+        <div style={{ padding: '0 16px 12px' }}>
+          {Object.entries(reminderBatches).map(([time, items]) => (
+            <div key={time} style={{ padding: 12, borderRadius: 14, background: 'linear-gradient(135deg, rgba(239,68,68,0.08), rgba(239,68,68,0.03))', border: '1px solid rgba(239,68,68,0.15)', marginBottom: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <div>
+                  <span style={{ fontSize: 13, fontWeight: 900, color: '#ef4444' }}>⏰ {time}</span>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted)', marginRight: 6 }}>{items.length} {items.length === 1 ? 'دواء' : 'أدوية'} معلقة</span>
+                </div>
+                <button onClick={() => { const count = markBatchTaken(time); if (count > 0) { setDoses(getDoses()); setMeds(getMeds()); setReminderBatches(getPendingBatches()); } }}
+                  style={{ padding: '6px 12px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, #00c896, #00a07a)', color: '#fff', fontSize: 11, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  ✅ تناولت الكل ({items.length})
+                </button>
+              </div>
+              {items.map(({ med, dose }) => (
+                <div key={dose.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 0', fontSize: 11 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>💊</span>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{med.nameAr || med.name}</span>
+                  <span style={{ color: 'var(--text-muted)' }}>— {dose.pills} حبة</span>
+                  {med.instructions && <span style={{ color: 'var(--text-muted)', fontSize: 9 }}>({med.instructions})</span>}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, padding: '8px 12px', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {TABS.map(t => (

@@ -273,30 +273,31 @@ export function findMedBySearch(q) {
 }
 
 
+
 // === MEDICATION REMINDERS ENGINE ===
 const WEB3FORMS_KEY = 'd40b86cf-076a-4f00-bcfa-a7e86e876d6d';
-const MED_REMINDER_KEY = 'med_notified_doses';
+const MED_REMINDER_KEY = 'med_notified_batches';
 const MED_DAILY_COUNT_KEY = 'med_daily_email_count';
 
-function getNotifiedDoses() {
-  try { return JSON.parse(localStorage.getItem(MED_REMINDER_KEY) || '[]'); } catch { return []; }
+function getNotifiedBatches() {
+  try { return JSON.parse(localStorage.getItem(MED_REMINDER_KEY) || '{}'); } catch { return {}; }
 }
-function markDoseNotified(doseId) {
-  const list = getNotifiedDoses();
-  list.push({ id: doseId, time: Date.now() });
+function markBatchNotified(timeKey) {
+  const batches = getNotifiedBatches();
+  batches[timeKey] = Date.now();
   const dayAgo = Date.now() - 86400000;
-  const cleaned = list.filter(x => x.time > dayAgo);
-  localStorage.setItem(MED_REMINDER_KEY, JSON.stringify(cleaned));
+  Object.keys(batches).forEach(k => { if (batches[k] < dayAgo) delete batches[k]; });
+  localStorage.setItem(MED_REMINDER_KEY, JSON.stringify(batches));
 }
-function wasDoseNotified(doseId) {
-  return getNotifiedDoses().some(x => x.id === doseId);
+function wasBatchNotified(timeKey) {
+  const batches = getNotifiedBatches();
+  return batches[timeKey] && (Date.now() - batches[timeKey]) < 25 * 60 * 1000;
 }
 function getDailyEmailCount() {
   try {
     const data = JSON.parse(localStorage.getItem(MED_DAILY_COUNT_KEY) || '{"date":"","count":0}');
     const today = new Date().toISOString().split('T')[0];
-    if (data.date !== today) return 0;
-    return data.count;
+    return data.date !== today ? 0 : data.count;
   } catch { return 0; }
 }
 function incrementDailyEmailCount() {
@@ -305,39 +306,53 @@ function incrementDailyEmailCount() {
   localStorage.setItem(MED_DAILY_COUNT_KEY, JSON.stringify({ date: today, count }));
 }
 
-export async function sendMedReminderEmail(med, dose, alertEmail) {
+export function getPendingBatches() {
+  const doses = getDoses().filter(d => d.status === 'pending');
+  const meds = getMeds();
+  const groups = {};
+  doses.forEach(d => {
+    if (!groups[d.time]) groups[d.time] = [];
+    const med = meds.find(m => m.id === d.medId);
+    if (med) groups[d.time].push({ dose: d, med });
+  });
+  return groups;
+}
+
+export async function sendCombinedReminderEmail(medList, alertEmail) {
   if (!alertEmail || !alertEmail.includes('@')) return false;
   if (getDailyEmailCount() >= 5) return false;
+  const medLines = medList.map(({ med, dose }) =>
+    '• ' + (med.nameAr || med.name) + ' (' + med.name + ')' + ' — ' + dose.pills + ' حبة — ' + (med.instructions || '')
+  ).join('\n');
+  const time = medList[0]?.dose.time || '--:--';
   try {
     const res = await fetch('https://api.web3forms.com/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         access_key: WEB3FORMS_KEY,
-        name: 'تنبيه دواء — ' + (med.nameAr || med.name),
+        name: 'تنبيه أدوية — ' + medList.length + ' أدوية',
         email: alertEmail,
-        subject: '💊 تنبيه دواء — ' + (med.nameAr || med.name),
+        subject: '💊 تنبيه جرعة ' + medList.length + ' أدوية — الساعة ' + time,
         message: [
-          '💊 تنبيه جرعة دواء',
+          '💊 تنبيه جرعة أدوية',
+          'الوقت: ' + time,
+          'عدد الأدوية: ' + medList.length + ' أدوية',
           '',
-          'الدواء: ' + med.name + (med.nameAr ? ' (' + med.nameAr + ')' : ''),
-          'الجرعات: ' + dose.pills + ' حبة',
-          'الوقت: ' + dose.time,
-          'التعليمات: ' + (med.instructions || '—'),
-          'الحبات المتبقية: ' + (med.pillsLeft || 0) + ' حبة',
+          medLines,
+          '',
+          'الحبات المتبقية:',
+          ...medList.map(({ med }) => '  ' + (med.nameAr || med.name) + ': ' + (med.pillsLeft || 0) + ' حبة'),
           '',
           '———',
           'أرسلت من تطبيق مرشد الأذكار',
         ].join('\n'),
-        from_name: 'مرشد الأذكار — تنبيه دواء',
+        from_name: 'مرشد الأذكار — تنبيه أدوية',
         _captcha: 'false',
       }),
     });
     const data = await res.json();
-    if (data.success) {
-      incrementDailyEmailCount();
-      return true;
-    }
+    if (data.success) { incrementDailyEmailCount(); return true; }
     return false;
   } catch { return false; }
 }
@@ -350,14 +365,11 @@ export function playReminderSound(type) {
   if (type === 'silent') return;
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const notes = [523, 659, 784, 1047];
-    notes.forEach((freq, i) => {
+    [523, 659, 784, 1047].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.frequency.value = freq;
-      osc.type = 'sine';
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = freq; osc.type = 'sine';
       gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.15);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.3);
       osc.start(ctx.currentTime + i * 0.15);
@@ -371,37 +383,61 @@ export function checkMedReminders() {
   const meds = getMeds();
   const now = new Date();
   const curMin = now.getHours() * 60 + now.getMinutes();
-  const reminders = [];
 
+  const batches = {};
   doses.forEach(d => {
-    if (wasDoseNotified(d.id)) return;
     const [h, m] = d.time.split(':').map(Number);
     const doseMin = h * 60 + m;
     const diff = doseMin - curMin;
-    if (diff <= 5 && diff >= -30) {
+    if (diff <= 5 && diff >= -30 && !wasBatchNotified(d.time)) {
       const med = meds.find(x => x.id === d.medId);
       if (med && med.alertEnabled !== false) {
-        reminders.push({ dose: d, med, diff });
+        if (!batches[d.time]) batches[d.time] = [];
+        batches[d.time].push({ dose: d, med, diff });
       }
     }
   });
 
-  reminders.forEach(({ dose, med, diff }) => {
-    markDoseNotified(dose.id);
-    const title = diff <= 0 ? '⏰ فاتت الجرعة!' : '💊 حان وقت الدواء';
-    const body = (med.nameAr || med.name) + ' — ' + dose.pills + ' حبة — ' + dose.time;
+  Object.entries(batches).forEach(([time, items]) => {
+    markBatchNotified(time);
+    const count = items.length;
+    const names = items.map(x => x.med.nameAr || x.med.name).join(' + ');
+    const isLate = items.some(x => x.diff <= 0);
+
+    const title = isLate ? '⏰ فاتت الجرعة!' : '💊 حان وقت الأدوية';
+    const body = count === 1
+      ? names + ' — ' + items[0].dose.pills + ' حبة — ' + time
+      : count + ' أدوية: ' + names + ' — ' + time;
 
     if ('Notification' in window && Notification.permission === 'granted') {
-      try { new Notification(title, { body, tag: 'med-' + dose.id, icon: '/favicon.ico' }); } catch {}
+      try { new Notification(title, { body, tag: 'med-batch-' + time, icon: '/favicon.ico' }); } catch {}
     }
-    playReminderSound(med.alertType || 'sound');
 
-    if (med.alertEnabled && med.alertEmail) {
-      sendMedReminderEmail(med, dose, med.alertEmail);
+    const primaryAlertType = items[0].med.alertType || 'sound';
+    playReminderSound(primaryAlertType);
+
+    const allEmails = [...new Set(items.map(x => x.med.alertEmail).filter(e => e && e.includes('@')))];
+    if (allEmails.length > 0) {
+      allEmails.forEach(email => sendCombinedReminderEmail(items, email));
     }
   });
 
-  return reminders;
+  return batches;
+}
+
+export function markBatchTaken(time) {
+  const doses = getDoses();
+  const toUpdate = doses.filter(d => d.time === time && d.status === 'pending');
+  if (toUpdate.length === 0) return 0;
+  const now = new Date().toISOString();
+  const updated = doses.map(d => {
+    if (d.time === time && d.status === 'pending') {
+      return { ...d, status: 'taken', markedAt: now };
+    }
+    return d;
+  });
+  saveDoses(updated);
+  return toUpdate.length;
 }
 
 export function requestMedNotificationPermission() {
