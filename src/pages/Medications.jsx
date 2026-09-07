@@ -179,6 +179,10 @@ export default function Medications() {
 }
 
 /* ===== Dashboard Tab ===== */
+function btnStyle(bg, color) {
+  return { padding: '8px 14px', borderRadius: 8, border: '1px solid ' + bg, background: bg, color: color, cursor: 'pointer', fontSize: 11, fontWeight: 700, fontFamily: 'inherit', transition: 'all .2s' };
+}
+
 function DashboardTab({ meds, doses, takenCount, totalCount, pct, overallPct, nextDose, overdue, lowMeds, emptyMeds, cfg, markDose }) {
   const now = new Date();
   const curMin = now.getHours() * 60 + now.getMinutes();
