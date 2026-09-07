@@ -179,6 +179,9 @@ export default function Medications() {
 }
 
 /* ===== Dashboard Tab ===== */
+function tagStyle(color) {
+  return { padding: '3px 8px', borderRadius: 6, background: color + '15', color, fontSize: 9, fontWeight: 700 };
+}
 function btnStyle(bg, color) {
   return { padding: '8px 14px', borderRadius: 8, border: '1px solid ' + bg, background: bg, color: color, cursor: 'pointer', fontSize: 11, fontWeight: 700, fontFamily: 'inherit', transition: 'all .2s' };
 }
@@ -743,14 +746,14 @@ function AddMedModal({ med, onSave, onClose }) {
 
                 <div style={{ marginBottom: 6 }}>
                   <span style={labelStyle}>📧 البريد الإلكتروني (مستقبلاً)</span>
-                  <input type="email" value={form.alertEmail} onChange={e => upd('alertEmail', e.target.value)} placeholder="example@email.com" style={{ ...inputStyle, opacity: 0.7 }} disabled />
-                  <div style={{ fontSize: 8, color: 'var(--text-muted)', marginTop: 2 }}>سيتم إرسال التنبيهات عبر البريد (قريباً)</div>
+                  <input type="email" value={form.alertEmail} onChange={e => upd('alertEmail', e.target.value)} placeholder="example@email.com" style={inputStyle} />
+                  
                 </div>
 
                 <div style={{ marginBottom: 0 }}>
                   <span style={labelStyle}>📱 رقم الهاتف (مستقبلاً)</span>
-                  <input type="tel" value={form.alertPhone} onChange={e => upd('alertPhone', e.target.value)} placeholder="+20 1XXXXXXXXX" style={{ ...inputStyle, opacity: 0.7 }} disabled />
-                  <div style={{ fontSize: 8, color: 'var(--text-muted)', marginTop: 2 }}>تنبيهات SMS عبر الهاتف (قريباً)</div>
+                  <input type="tel" value={form.alertPhone} onChange={e => upd('alertPhone', e.target.value)} placeholder="+20 1XXXXXXXXX" style={inputStyle} />
+                  
                 </div>
               </>
             )}
