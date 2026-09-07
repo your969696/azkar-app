@@ -1,4 +1,4 @@
-import { DRUG_DB, INTERACTION_MAP } from '../data/drug-database';
+﻿import { DRUG_DB, INTERACTION_MAP } from '../data/drug-database';
 const KEYS = {
   meds: 'med_meds',
   doses: 'med_doses',
@@ -389,7 +389,7 @@ export function checkMedReminders() {
     const [h, m] = d.time.split(':').map(Number);
     const doseMin = h * 60 + m;
     const diff = doseMin - curMin;
-    if (diff <= 5 && diff >= -30 && !wasBatchNotified(d.time)) {
+    if (diff <= 15 && diff >= -60 && !wasBatchNotified(d.time)) {
       const med = meds.find(x => x.id === d.medId);
       if (med && med.alertEnabled !== false) {
         if (!batches[d.time]) batches[d.time] = [];
