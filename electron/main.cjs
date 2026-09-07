@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, Notification, powerMonitor, nativeImage, screen, Tray, Menu } = require('electron');
+﻿const { app, BrowserWindow, ipcMain, protocol, Notification, powerMonitor, nativeImage, screen, Tray, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');

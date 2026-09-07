@@ -1,5 +1,4 @@
 import { DRUG_DB, INTERACTION_MAP } from '../data/drug-database';
-
 const KEYS = {
   meds: 'med_meds',
   doses: 'med_doses',
@@ -131,7 +130,6 @@ export function getReminderText(dose, med) {
   return (med?.name || 'دواء') + ' - الجرعة في ' + dose.time + ' - ' + dose.pills + ' حبة - ' + (med?.instructions || '');
 }
 
-
 // === REFILL REMINDERS ===
 export function getRefillAlerts() {
   const meds = getMeds().filter(m => m.active && (m.pillsLeft || 0) > 0);
@@ -229,7 +227,6 @@ export function exportReportAsCSV() {
   a.download = 'تقرير_الأدوية_' + r.weekEnd + '.csv'; a.click();
 }
 
-
 // === CLOUD BACKUP (Firebase) ===
 export async function cloudBackup() {
   const { db } = await import('../firebase').catch(() => ({ db: null }));
@@ -260,8 +257,8 @@ export async function cloudRestore(backupId) {
 
 // === BARCODE SCANNING ===
 export function lookupBarcode(code) {
-  const db = require('../data/drug-database').DRUG_DB;
-  return db.find(d => d.barcode === code || d.ean === code || d.code === code) || null;
+  
+  return DRUG_DB.find(d => d.barcode === code || d.ean === code || d.code === code) || null;
 }
 
 // Manual barcode entry - no external library needed
@@ -269,8 +266,8 @@ export function findMedBySearch(q) {
   if (!q || q.length < 2) return [];
   const lower = q.toLowerCase();
   const meds = getMeds();
-  const db = require('../data/drug-database').DRUG_DB;
-  const fromDb = db.filter(d => d.name.toLowerCase().includes(lower) || (d.nameAr && d.nameAr.includes(q))).map(d => ({ source: 'db', ...d }));
+  
+  const fromDb = DRUG_DB.filter(d => d.name.toLowerCase().includes(lower) || (d.nameAr && d.nameAr.includes(q))).map(d => ({ source: 'db', ...d }));
   const fromSaved = meds.filter(m => m.name.toLowerCase().includes(lower) || (m.nameAr && m.nameAr.includes(q))).map(m => ({ source: 'saved', ...m }));
   return [...fromSaved, ...fromDb];
 }
