@@ -600,6 +600,8 @@ function AddMedModal({ med, onSave, onClose }) {
     pillsLeft: med?.pillsLeft || 120, dosesPerDay: med?.dosesPerDay || 3,
     schedule: med?.schedule || 'daily', doseTimes: med?.doseTimes || ['08:00', '14:00', '20:00'],
     instructions: med?.instructions || '', cycleOn: med?.cycleOn || 14, cycleOff: med?.cycleOff || 7,
+    alertType: med?.alertType || 'sound', alertEmail: med?.alertEmail || '', alertPhone: med?.alertPhone || '',
+    alertEnabled: med?.alertEnabled !== undefined ? med.alertEnabled : true,
   });
   const [searchQ, setSearchQ] = useState('');
   const suggestions = useMemo(() => {
@@ -617,114 +619,146 @@ function AddMedModal({ med, onSave, onClose }) {
   const removeTime = (idx) => upd('doseTimes', form.doseTimes.filter((_, i) => i !== idx));
   const updateTime = (idx, val) => upd('doseTimes', form.doseTimes.map((t, i) => i === idx ? val : t));
 
-  const save = () => {
-    if (!form.name.trim()) return;
-    onSave({ ...form, pillsTotal: parseInt(form.pillsTotal) || 120, pillsPerDose: parseInt(form.pillsPerDose) || 2, pillsLeft: parseInt(form.pillsLeft) || 120, dosesPerDay: parseInt(form.dosesPerDay) || 3 });
+  const handleSave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!form.name.trim()) { alert('اكتب اسم الدواء أولاً'); return; }
+    onSave({
+      ...form,
+      pillsTotal: parseInt(form.pillsTotal) || 120,
+      pillsPerDose: parseInt(form.pillsPerDose) || 2,
+      pillsLeft: parseInt(form.pillsLeft) || 120,
+      dosesPerDay: parseInt(form.dosesPerDay) || 3,
+    });
   };
 
+  const inputStyle = { width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' };
+  const labelStyle = { fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3, display: 'block' };
+
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }} onClick={onClose}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
       <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} onClick={e => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 500, maxHeight: '90vh', overflow: 'auto', borderRadius: 20, background: 'var(--bg-primary)', border: '1px solid var(--border-color)', boxShadow: '0 20px 60px rgba(0,0,0,.5)' }}>
         <div style={{ padding: '16px 16px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ fontSize: 16, fontWeight: 900, color: 'var(--text-primary)' }}>{med ? 'تعديل الدواء' : 'إضافة دواء جديد'}</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 900, color: 'var(--text-primary)' }}>{med ? 'تعديل الدواء' : '➕ إضافة دواء جديد'}</h3>
           <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border-color)', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 18 }}>✕</button>
         </div>
         <div style={{ padding: '0 16px 16px' }}>
           <div style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>🔍 البحث في قاعدة البيانات</div>
-            <input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="اكتب اسم الدواء بالإنجليزي أو العربي"
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
+            <span style={labelStyle}>🔍 البحث في قاعدة البيانات</span>
+            <input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="اكتب اسم الدواء بالإنجليزي أو العربي" style={inputStyle} />
             {suggestions.length > 0 && (
               <div style={{ marginTop: 4, borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-card)', overflow: 'hidden' }}>
                 {suggestions.map(d => (
-                  <div key={d.name} onClick={() => selectDrug(d)} style={{ padding: '8px 12px', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', fontSize: 12, transition: 'background .2s' }}>
+                  <div key={d.name} onClick={() => selectDrug(d)} style={{ padding: '8px 12px', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', fontSize: 12 }}>
                     <b>{d.name}</b> <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>— {d.nameAr}</span>
                   </div>
                 ))}
               </div>
             )}
           </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
-            <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>💊 اسم الدواء (إنجليزي)</div>
-              <input value={form.name} onChange={e => upd('name', e.target.value)} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
-            </div>
-            <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>💊 اسم الدواء (عربي)</div>
-              <input value={form.nameAr} onChange={e => upd('nameAr', e.target.value)} style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
-            </div>
+            <div><span style={labelStyle}>💊 اسم الدواء (إنجليزي)</span><input value={form.name} onChange={e => upd('name', e.target.value)} style={inputStyle} /></div>
+            <div><span style={labelStyle}>💊 اسم الدواء (عربي)</span><input value={form.nameAr} onChange={e => upd('nameAr', e.target.value)} style={inputStyle} /></div>
           </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 10 }}>
-            <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>📦 العبوة (حبة)</div>
-              <input type="number" value={form.pillsTotal} onChange={e => upd('pillsTotal', e.target.value)} min="1" style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
-            </div>
-            <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>💊 حبات/جرعة</div>
-              <input type="number" value={form.pillsPerDose} onChange={e => upd('pillsPerDose', e.target.value)} min="1" style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
-            </div>
-            <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>🔁 جرعات/يوم</div>
-              <input type="number" value={form.dosesPerDay} onChange={e => upd('dosesPerDay', e.target.value)} min="1" max="10" style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
-            </div>
+            <div><span style={labelStyle}>📦 العبوة (حبة)</span><input type="number" value={form.pillsTotal} onChange={e => upd('pillsTotal', e.target.value)} min="1" style={inputStyle} /></div>
+            <div><span style={labelStyle}>💊 حبات/جرعة</span><input type="number" value={form.pillsPerDose} onChange={e => upd('pillsPerDose', e.target.value)} min="1" style={inputStyle} /></div>
+            <div><span style={labelStyle}>🔁 جرعات/يوم</span><input type="number" value={form.dosesPerDay} onChange={e => upd('dosesPerDay', e.target.value)} min="1" max="10" style={inputStyle} /></div>
           </div>
+
           <div style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 4 }}>📅 نوع الجدول</div>
+            <span style={labelStyle}>📅 نوع الجدول</span>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
               {SCHEDULE_OPTIONS.map(s => (
-                <button key={s.id} onClick={() => upd('schedule', s.id)}
-                  style={{ padding: 8, borderRadius: 10, border: `1px solid ${form.schedule === s.id ? 'rgba(0,180,216,0.2)' : 'var(--border-color)'}`, background: form.schedule === s.id ? 'rgba(0,180,216,0.07)' : 'var(--bg-card)', textAlign: 'center', cursor: 'pointer', fontSize: 10, fontWeight: 700, color: form.schedule === s.id ? '#00b4d8' : 'var(--text-muted)', fontFamily: 'inherit' }}>
+                <button key={s.id} type="button" onClick={() => upd('schedule', s.id)}
+                  style={{ padding: 8, borderRadius: 10, border: '1px solid ' + (form.schedule === s.id ? 'rgba(0,180,216,0.2)' : 'var(--border-color)'), background: form.schedule === s.id ? 'rgba(0,180,216,0.07)' : 'var(--bg-card)', textAlign: 'center', cursor: 'pointer', fontSize: 10, fontWeight: 700, color: form.schedule === s.id ? '#00b4d8' : 'var(--text-muted)', fontFamily: 'inherit' }}>
                   {s.label}
                 </button>
               ))}
             </div>
           </div>
+
           <div style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 4 }}>🕐 أوقات الجرعات</div>
+            <span style={labelStyle}>🕐 أوقات الجرعات</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {form.doseTimes.map((t, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <input type="time" value={t} onChange={e => updateTime(i, e.target.value)}
                     style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'rgba(0,180,216,0.07)', color: '#00b4d8', fontSize: 11, fontWeight: 700, fontFamily: 'inherit', outline: 'none', width: 100 }} />
-                  {form.doseTimes.length > 1 && <button onClick={() => removeTime(i)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 14 }}>✕</button>}
+                  {form.doseTimes.length > 1 && <button type="button" onClick={() => removeTime(i)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 14 }}>✕</button>}
                 </div>
               ))}
-              <button onClick={addTime} style={{ padding: '6px 10px', borderRadius: 8, border: '1px dashed rgba(0,180,216,0.2)', background: 'transparent', color: '#00b4d8', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>+ وقت</button>
+              <button type="button" onClick={addTime} style={{ padding: '6px 10px', borderRadius: 8, border: '1px dashed rgba(0,180,216,0.2)', background: 'transparent', color: '#00b4d8', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>+ وقت</button>
             </div>
           </div>
+
           <div style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>📝 تعليمات الاستخدام</div>
-            <input value={form.instructions} onChange={e => upd('instructions', e.target.value)} placeholder="بعد الأكل مع كوب ماء كامل"
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
+            <span style={labelStyle}>📝 تعليمات الاستخدام</span>
+            <input value={form.instructions} onChange={e => upd('instructions', e.target.value)} placeholder="بعد الأكل مع كوب ماء كامل" style={inputStyle} />
           </div>
+
           {med && (
             <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>📦 الحبات المتبقية</div>
-              <input type="number" value={form.pillsLeft} onChange={e => upd('pillsLeft', e.target.value)} min="0"
-                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
+              <span style={labelStyle}>📦 الحبات المتبقية</span>
+              <input type="number" value={form.pillsLeft} onChange={e => upd('pillsLeft', e.target.value)} min="0" style={inputStyle} />
             </div>
           )}
+
           {form.schedule === 'cycle' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
-              <div>
-                <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>🔄 أيام العلاج</div>
-                <input type="number" value={form.cycleOn} onChange={e => upd('cycleOn', parseInt(e.target.value) || 14)} min="1"
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
-              </div>
-              <div>
-                <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3 }}>🔄 أيام الراحة</div>
-                <input type="number" value={form.cycleOff} onChange={e => upd('cycleOff', parseInt(e.target.value) || 7)} min="0"
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.02)', color: 'var(--text-primary)', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
-              </div>
+              <div><span style={labelStyle}>🔄 أيام العلاج</span><input type="number" value={form.cycleOn} onChange={e => upd('cycleOn', parseInt(e.target.value) || 14)} min="1" style={inputStyle} /></div>
+              <div><span style={labelStyle}>🔄 أيام الراحة</span><input type="number" value={form.cycleOff} onChange={e => upd('cycleOff', parseInt(e.target.value) || 7)} min="0" style={inputStyle} /></div>
             </div>
           )}
-          <button onClick={save} style={{ width: '100%', padding: 12, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, #00b4d8, #0090ad)', color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .2s', marginTop: 4 }}>
+
+          <div style={{ padding: 12, borderRadius: 12, background: 'rgba(239,68,68,0.04)', border: '1px solid rgba(239,68,68,0.12)', marginBottom: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#ef4444', marginBottom: 8 }}>🔔 تنبيهات الدواء</div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 11, fontWeight: 700, color: 'var(--text-primary)', flex: 1 }}>
+                <input type="checkbox" checked={form.alertEnabled} onChange={e => upd('alertEnabled', e.target.checked)} style={{ accentColor: '#00c896' }} />
+                تفعيل التنبيهات
+              </label>
+            </div>
+
+            {form.alertEnabled && (
+              <>
+                <div style={{ marginBottom: 8 }}>
+                  <span style={labelStyle}>🔊 نوع التنبيه الصوتي</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+                    {[{ id: 'sound', label: '🔊 صوت', desc: 'تنبيه صوتي' }, { id: 'vibrate', label: '📳 اهتزاز', desc: 'اهتزاز الجهاز' }, { id: 'silent', label: '🔇 هادئ', desc: 'إشعار فقط' }].map(a => (
+                      <button key={a.id} type="button" onClick={() => upd('alertType', a.id)}
+                        style={{ padding: '8px 6px', borderRadius: 8, border: '1px solid ' + (form.alertType === a.id ? 'rgba(239,68,68,0.3)' : 'var(--border-color)'), background: form.alertType === a.id ? 'rgba(239,68,68,0.08)' : 'var(--bg-card)', textAlign: 'center', cursor: 'pointer', fontSize: 10, fontWeight: 700, color: form.alertType === a.id ? '#ef4444' : 'var(--text-muted)', fontFamily: 'inherit', lineHeight: 1.4 }}>
+                        <div>{a.label}</div>
+                        <div style={{ fontSize: 8, fontWeight: 500, marginTop: 2 }}>{a.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: 6 }}>
+                  <span style={labelStyle}>📧 البريد الإلكتروني (مستقبلاً)</span>
+                  <input type="email" value={form.alertEmail} onChange={e => upd('alertEmail', e.target.value)} placeholder="example@email.com" style={{ ...inputStyle, opacity: 0.7 }} disabled />
+                  <div style={{ fontSize: 8, color: 'var(--text-muted)', marginTop: 2 }}>سيتم إرسال التنبيهات عبر البريد (قريباً)</div>
+                </div>
+
+                <div style={{ marginBottom: 0 }}>
+                  <span style={labelStyle}>📱 رقم الهاتف (مستقبلاً)</span>
+                  <input type="tel" value={form.alertPhone} onChange={e => upd('alertPhone', e.target.value)} placeholder="+20 1XXXXXXXXX" style={{ ...inputStyle, opacity: 0.7 }} disabled />
+                  <div style={{ fontSize: 8, color: 'var(--text-muted)', marginTop: 2 }}>تنبيهات SMS عبر الهاتف (قريباً)</div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <button type="button" onClick={handleSave} style={{ width: '100%', padding: 14, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, #00c896, #00a07a)', color: '#fff', fontSize: 15, fontWeight: 900, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .2s', marginTop: 4, boxShadow: '0 4px 15px rgba(0,200,150,0.3)' }}>
             {med ? '💾 حفظ التعديلات' : '➕ إضافة الدواء'}
           </button>
         </div>
       </motion.div>
-
     </div>
   );
 }
