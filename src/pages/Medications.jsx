@@ -622,9 +622,11 @@ function AddMedModal({ med, onSave, onClose }) {
   const handleSave = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!form.name.trim()) { alert('اكتب اسم الدواء أولاً'); return; }
+    const finalName = form.name.trim() || searchQ.trim();
+    if (!finalName) { alert('اكتب اسم الدواء أولاً'); return; }
+    const finalForm = { ...form, name: finalName };
     onSave({
-      ...form,
+      ...finalForm,
       pillsTotal: parseInt(form.pillsTotal) || 120,
       pillsPerDose: parseInt(form.pillsPerDose) || 2,
       pillsLeft: parseInt(form.pillsLeft) || 120,
@@ -636,7 +638,7 @@ function AddMedModal({ med, onSave, onClose }) {
   const labelStyle = { fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 3, display: 'block' };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }} onClick={onClose}>
       <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} onClick={e => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 500, maxHeight: '90vh', overflow: 'auto', borderRadius: 20, background: 'var(--bg-primary)', border: '1px solid var(--border-color)', boxShadow: '0 20px 60px rgba(0,0,0,.5)' }}>
         <div style={{ padding: '16px 16px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
