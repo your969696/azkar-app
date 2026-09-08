@@ -2,6 +2,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { DRUG_DB, INTERACTION_MAP } from '../data/drug-database';
 import { getMeds, saveMeds, getDoses, saveDoses, getConfig, saveConfig, getHealthMetrics, saveHealthMetrics, getAppointments, saveAppointments, getEmergency, saveEmergency, getMedById, generateDoses, checkAllInteractions, calcAdherence, calcOverallAdherence, calcDaysLeft, timeToMin, formatRemaining, exportMedData, importMedData, getRefillAlerts, getRefillText, getPatients, savePatients, addPatient, deletePatient, getActivePatient, setActivePatient, generateReportData, exportReportAsText, exportReportAsCSV, cloudBackup, cloudRestore, findMedBySearch, checkMedReminders, requestMedNotificationPermission, getPendingBatches, markBatchTaken, sendCombinedReminderEmail } from '../utils/medications';
+import DrugInfoCard from '../components/DrugInfoCard';
 
 const TABS = [
   { id: 'dash', label: 'لوحة التحكم', icon: '📊' },
@@ -88,17 +89,23 @@ export default function Medications() {
   }
 
   function addMed(medData) {
-    const id = editMed || uid();
     const existing = editMed ? meds.find(m => m.id === editMed) : null;
-    const newMed = { ...existing, ...medData, id, active: true, createdAt: existing?.createdAt || new Date().toISOString() };
+    const sameName = !existing ? meds.find(m => m.name.toLowerCase() === (medData.name || '').toLowerCase()) : null;
+    const base = existing || sameName;
+    const id = base ? base.id : uid();
+    const newMed = { ...base, ...medData, id, active: true, createdAt: base?.createdAt || new Date().toISOString() };
     const dbDrug = DRUG_DB.find(d => d.name.toLowerCase() === newMed.name.toLowerCase());
     if (dbDrug) newMed.drugInfo = dbDrug;
     setMeds(prev => {
-      const next = editMed ? prev.map(m => m.id === editMed ? newMed : m) : [...prev, newMed];
-      return next;
+      if (base) return prev.map(m => m.id === base.id ? newMed : m);
+      return [...prev, newMed];
     });
-    const newDoses = generateDoses(newMed);
-    if (newDoses.length) setDoses(prev => [...prev, ...newDoses]);
+    setDoses(prev => {
+      const filtered = base ? prev.filter(d => d.medId !== base.id) : prev;
+      const freshMed = { ...newMed, id };
+      const newDoses = generateDoses(freshMed);
+      return [...filtered, ...newDoses];
+    });
     setEditMed(null); setModal(null);
   }
 
@@ -337,6 +344,7 @@ function DashboardTab({ meds, doses, takenCount, totalCount, pct, overallPct, ne
 
 /* ===== Meds Tab ===== */
 function MedsTab({ meds, cfg, onAdd, onEdit, onDelete }) {
+  const [expandedInfo, setExpandedInfo] = useState(null);
   const getSt = (m) => (m.pillsLeft || 0) <= 0 ? 'empty' : (m.pillsLeft || 0) <= cfg.thresholdLow ? 'low' : 'active';
   const schedLabel = { daily: 'يومي', every2: 'كل يومين', weekly: 'أسبوعي', asNeeded: 'عند الحاجة', cycle: 'دورة' };
   return (
@@ -348,24 +356,39 @@ function MedsTab({ meds, cfg, onAdd, onEdit, onDelete }) {
         {meds.length ? meds.map((m) => {
           const st = getSt(m);
           const daysLeft = calcDaysLeft(m);
+          const isInfoExpanded = expandedInfo === m.id;
           return (
-            <div key={m.id} onClick={() => onEdit(m.id)} style={{ padding: 12, borderRadius: 14, border: '1px solid var(--border-color)', background: 'var(--bg-card)', display: 'flex', gap: 10, cursor: 'pointer', transition: 'all .2s' }}>
-              <div style={{ width: 44, height: 44, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, border: '1px solid var(--border-color)', background: st === 'active' ? 'rgba(0,180,216,0.07)' : st === 'low' ? 'rgba(255,168,50,0.07)' : 'rgba(255,71,87,0.07)' }}>💊</div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>{m.name}</div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontStyle: 'italic' }}>{m.nameAr || m.scientificName || ''}</div>
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
-                  <span style={tagStyle('#00b4d8')}>{schedLabel[m.schedule] || 'يومي'}</span>
-                  <span style={tagStyle('#00c896')}>{m.dosesPerDay} جرعات/يوم</span>
-                  <span style={tagStyle('#8b5cf6')}>{m.pillsPerDose} حبات/جرعة</span>
-                  {(m.pillsLeft || 0) <= cfg.thresholdLow && <span style={tagStyle('#ef4444')}>⚠ منخفض</span>}
+            <div key={m.id}>
+              <div onClick={() => onEdit(m.id)} style={{ padding: 12, borderRadius: 14, border: '1px solid var(--border-color)', background: 'var(--bg-card)', display: 'flex', gap: 10, cursor: 'pointer', transition: 'all .2s' }}>
+                <div style={{ width: 44, height: 44, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, border: '1px solid var(--border-color)', background: st === 'active' ? 'rgba(0,180,216,0.07)' : st === 'low' ? 'rgba(255,168,50,0.07)' : 'rgba(255,71,87,0.07)' }}>💊</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>{m.name}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text-muted)', fontStyle: 'italic' }}>{m.nameAr || m.scientificName || ''}</div>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                    <span style={tagStyle('#00b4d8')}>{schedLabel[m.schedule] || 'يومي'}</span>
+                    <span style={tagStyle('#00c896')}>{m.dosesPerDay} جرعات/يوم</span>
+                    <span style={tagStyle('#8b5cf6')}>{m.pillsPerDose} حبات/جرعة</span>
+                    {(m.pillsLeft || 0) <= cfg.thresholdLow && <span style={tagStyle('#ef4444')}>⚠ منخفض</span>}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3, flexShrink: 0 }}>
+                  <div style={{ fontSize: 12, fontWeight: 900, color: (m.pillsLeft || 0) <= 0 ? '#ef4444' : (m.pillsLeft || 0) <= cfg.thresholdLow ? '#ffa832' : '#00c896' }}>{m.pillsLeft || 0}</div>
+                  <div style={{ fontSize: 7, fontWeight: 600, color: 'var(--text-muted)' }}>حبة ({daysLeft} يوم)</div>
+                  <div style={{ display: 'flex', gap: 3 }}>
+                    <button onClick={(e) => { e.stopPropagation(); setExpandedInfo(isInfoExpanded ? null : m.id); }}
+                      style={{ width: 24, height: 24, borderRadius: 6, border: '1px solid ' + (isInfoExpanded ? 'rgba(0,180,216,0.3)' : 'var(--border-color)'), background: isInfoExpanded ? 'rgba(0,180,216,0.08)' : 'transparent', color: '#00b4d8', cursor: 'pointer', fontSize: 11 }}>ℹ</button>
+                    <button onClick={(e) => { e.stopPropagation(); onDelete(m.id); }} style={{ width: 24, height: 24, borderRadius: 6, border: '1px solid var(--border-color)', background: 'transparent', color: '#ef4444', cursor: 'pointer', fontSize: 11 }}>✕</button>
+                  </div>
                 </div>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3, flexShrink: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 900, color: (m.pillsLeft || 0) <= 0 ? '#ef4444' : (m.pillsLeft || 0) <= cfg.thresholdLow ? '#ffa832' : '#00c896' }}>{m.pillsLeft || 0}</div>
-                <div style={{ fontSize: 7, fontWeight: 600, color: 'var(--text-muted)' }}>حبة ({daysLeft} يوم)</div>
-                <button onClick={(e) => { e.stopPropagation(); onDelete(m.id); }} style={{ width: 24, height: 24, borderRadius: 6, border: '1px solid var(--border-color)', background: 'transparent', color: '#ef4444', cursor: 'pointer', fontSize: 11 }}>✕</button>
-              </div>
+              <AnimatePresence>
+                {isInfoExpanded && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                    style={{ overflow: 'hidden', marginTop: 4 }}>
+                    <DrugInfoCard drugName={m.name} compact={true} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           );
         }) : <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}><div style={{ fontSize: 40, marginBottom: 8 }}>💊</div>لا أدوية مسجلة<div style={{ fontSize: 11, marginTop: 4 }}>أضف أول دواء للبدء</div></div>}
@@ -643,6 +666,8 @@ function AddMedModal({ med, onSave, onClose }) {
     alertEnabled: med?.alertEnabled !== undefined ? med.alertEnabled : true,
   });
   const [searchQ, setSearchQ] = useState('');
+  const [showDrugInfo, setShowDrugInfo] = useState(false);
+  const [drugApiLoading, setDrugApiLoading] = useState(false);
   const suggestions = useMemo(() => {
     if (!searchQ || searchQ.length < 2) return [];
     const q = searchQ.toLowerCase();
@@ -652,6 +677,13 @@ function AddMedModal({ med, onSave, onClose }) {
   const upd = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
   const selectDrug = (d) => {
     upd('name', d.name); upd('nameAr', d.nameAr); setSearchQ('');
+    setShowDrugInfo(true);
+  };
+  const handleSearchDrug = () => {
+    if (searchQ.trim().length >= 2) {
+      upd('name', searchQ.trim());
+      setShowDrugInfo(true);
+    }
   };
 
   const addTime = () => upd('doseTimes', [...form.doseTimes, '12:00']);
@@ -687,17 +719,35 @@ function AddMedModal({ med, onSave, onClose }) {
         <div style={{ padding: '0 16px 16px' }}>
           <div style={{ marginBottom: 10 }}>
             <span style={labelStyle}>🔍 البحث في قاعدة البيانات</span>
-            <input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="اكتب اسم الدواء بالإنجليزي أو العربي" style={inputStyle} />
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input value={searchQ} onChange={e => { setSearchQ(e.target.value); if (e.target.value.length < 2) setShowDrugInfo(false); }}
+                placeholder="اكتب اسم الدواء بالإنجليزي أو العربي" style={{ ...inputStyle, flex: 1 }} />
+              {searchQ.length >= 2 && (
+                <button type="button" onClick={handleSearchDrug}
+                  style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid rgba(0,180,216,0.2)', background: 'rgba(0,180,216,0.08)', color: '#00b4d8', fontSize: 10, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                  🔎 بحث
+                </button>
+              )}
+            </div>
             {suggestions.length > 0 && (
               <div style={{ marginTop: 4, borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-card)', overflow: 'hidden' }}>
                 {suggestions.map(d => (
-                  <div key={d.name} onClick={() => selectDrug(d)} style={{ padding: '8px 12px', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', fontSize: 12 }}>
-                    <b>{d.name}</b> <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>— {d.nameAr}</span>
+                  <div key={d.name} onClick={() => selectDrug(d)} style={{ padding: '8px 12px', cursor: 'pointer', borderBottom: '1px solid var(--border-color)', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div>
+                      <b>{d.name}</b> <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>— {d.nameAr}</span>
+                    </div>
+                    <span style={{ fontSize: 9, color: '#00b4d8', fontWeight: 600 }}>عرض التفاصيل ↗</span>
                   </div>
                 ))}
               </div>
             )}
           </div>
+
+          {showDrugInfo && form.name && form.name.length >= 2 && (
+            <div style={{ marginBottom: 10 }}>
+              <DrugInfoCard drugName={form.name} compact={true} />
+            </div>
+          )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
             <div><span style={labelStyle}>💊 اسم الدواء (إنجليزي)</span><input value={form.name} onChange={e => upd('name', e.target.value)} style={inputStyle} /></div>

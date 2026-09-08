@@ -1,74 +1,43 @@
 ﻿import React, { useState, useEffect, useMemo } from 'react';
 import { getPrayerTimesSync, parseTime } from '../utils/prayer-times';
 
-/* ── Prayer Icons (SVG) ──────────────────────────────────── */
-const PrayerIcon = ({ type, size = 20, color = 'currentColor' }) => {
-  const s = { width: size, height: size };
-  const icons = {
-    fajr: (
-      <svg {...s} viewBox="0 0 24 24" fill="none">
-        <path d="M12 3v2m0 14v2M5.64 7.64l1.42 1.42m9.88 9.88l1.42 1.42M3 12h2m14 0h2M5.64 18.36l1.42-1.42m9.88-9.88l1.42-1.42"
-          stroke={color} strokeWidth="1.8" strokeLinecap="round"/>
-        <circle cx="12" cy="12" r="4" fill={color} opacity="0.2" stroke={color} strokeWidth="1.5"/>
-        <path d="M12 8V5" stroke={color} strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/>
-      </svg>
-    ),
-    sunrise: (
-      <svg {...s} viewBox="0 0 24 24" fill="none">
-        <path d="M12 10V4M4 16h16M7 16l-3-3m17 0l-3 3" stroke={color} strokeWidth="1.8" strokeLinecap="round"/>
-        <path d="M3 20h18" stroke={color} strokeWidth="1.8" strokeLinecap="round" opacity="0.5"/>
-        <circle cx="12" cy="13" r="3.5" fill={color} opacity="0.15"/>
-      </svg>
-    ),
-    dhuhr: (
-      <svg {...s} viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="4.5" fill={color} opacity="0.2" stroke={color} strokeWidth="1.5"/>
-        <path d="M12 2.5v2m0 15v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M2.5 12h2m15 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"
-          stroke={color} strokeWidth="1.8" strokeLinecap="round"/>
-      </svg>
-    ),
-    asr: (
-      <svg {...s} viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="4" fill={color} opacity="0.15"/>
-        <path d="M12 3v2m7.07 5.07l-1.42 1.42M21 12h-2" stroke={color} strokeWidth="1.8" strokeLinecap="round"/>
-        <path d="M12 8a4 4 0 0 1 4 4" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeDasharray="2 3"/>
-        <path d="M3 20h18" stroke={color} strokeWidth="1.5" strokeLinecap="round" opacity="0.4"/>
-      </svg>
-    ),
-    maghrib: (
-      <svg {...s} viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="13" r="4" fill={color} opacity="0.15"/>
-        <path d="M12 9v4M5 17h14M7.5 17l-2.5-2.5m14 0L16.5 17" stroke={color} strokeWidth="1.8" strokeLinecap="round"/>
-        <path d="M3 21h18" stroke={color} strokeWidth="1.5" strokeLinecap="round" opacity="0.4"/>
-        <path d="M12 5v2" stroke={color} strokeWidth="1.5" strokeLinecap="round" opacity="0.3"/>
-      </svg>
-    ),
-    isha: (
-      <svg {...s} viewBox="0 0 24 24" fill="none">
-        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
-          fill={color} opacity="0.2" stroke={color} strokeWidth="1.5"/>
-        <circle cx="18" cy="6" r="1" fill={color} opacity="0.4"/>
-        <circle cx="20" cy="9" r="0.6" fill={color} opacity="0.25"/>
-        <circle cx="16" cy="4" r="0.5" fill={color} opacity="0.2"/>
-      </svg>
-    ),
-  };
-  return icons[type] || null;
-};
-
-/* ── Constants ────────────────────────────────────────────── */
 const PRAYERS = [
-  { key: 'Fajr',    label: 'الفجر',   icon: 'fajr' },
-  { key: 'Sunrise', label: 'الشروق',  icon: 'sunrise' },
-  { key: 'Dhuhr',   label: 'الظهر',   icon: 'dhuhr' },
-  { key: 'Asr',     label: 'العصر',   icon: 'asr' },
-  { key: 'Maghrib', label: 'المغرب',  icon: 'maghrib' },
-  { key: 'Isha',    label: 'العشاء',  icon: 'isha' },
+  {
+    k: 'Fajr', n: 'الفجر', a: '#7eb8da',
+    ico: (c) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="4" fill={c} opacity=".12" stroke={c} strokeWidth="1.4"/><path d="M12 9V5m0-2v1" stroke={c} strokeWidth="1.4" strokeLinecap="round"/><path d="M5.64 8.64l1.06 1.06m10.6 10.6l1.06 1.06M3 13h2m14 0h2M5.64 17.36l1.06-1.06m10.6-10.6l1.06-1.06" stroke={c} strokeWidth="1.4" strokeLinecap="round" opacity=".6"/><path d="M2 20h20" stroke={c} strokeWidth="1.2" strokeLinecap="round" opacity=".25"/></svg>,
+  },
+  {
+    k: 'Sunrise', n: 'الشروق', a: '#f0a850',
+    ico: (c) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="14" r="3.5" fill={c} opacity=".12"/><path d="M12 10.5V5" stroke={c} strokeWidth="1.4" strokeLinecap="round"/><path d="M6.5 16.5l-2-2m15 0l-2 2M4 16.5h16" stroke={c} strokeWidth="1.4" strokeLinecap="round"/><path d="M3 20.5h18" stroke={c} strokeWidth="1.2" strokeLinecap="round" opacity=".3"/></svg>,
+  },
+  {
+    k: 'Dhuhr', n: 'الظهر', a: '#e8c847',
+    ico: (c) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.5" fill={c} opacity=".15" stroke={c} strokeWidth="1.4"/><path d="M12 2.5v2m0 15v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M2.5 12h2m15 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke={c} strokeWidth="1.4" strokeLinecap="round"/></svg>,
+  },
+  {
+    k: 'Asr', n: 'العصر', a: '#d4915a',
+    ico: (c) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.5" fill={c} opacity=".1"/><path d="M12 3v2m7.07 5.07l-1.42 1.42M21 12h-2" stroke={c} strokeWidth="1.4" strokeLinecap="round"/><path d="M12 8a4 4 0 014 4" stroke={c} strokeWidth="1.6" strokeLinecap="round" strokeDasharray="2 2.5"/><path d="M3 20h18" stroke={c} strokeWidth="1.2" strokeLinecap="round" opacity=".25"/></svg>,
+  },
+  {
+    k: 'Maghrib', n: 'المغرب', a: '#c76e6e',
+    ico: (c) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="3.5" fill={c} opacity=".12"/><path d="M5 17h14" stroke={c} strokeWidth="1.4" strokeLinecap="round"/><path d="M7.5 17L5 14.5m14 0L16.5 17" stroke={c} strokeWidth="1.4" strokeLinecap="round"/><path d="M3 21h18" stroke={c} strokeWidth="1.2" strokeLinecap="round" opacity=".25"/></svg>,
+  },
+  {
+    k: 'Isha', n: 'العشاء', a: '#8b7ec8',
+    ico: (c) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" fill={c} opacity=".15" stroke={c} strokeWidth="1.4"/><circle cx="18" cy="6" r=".8" fill={c} opacity=".5"/><circle cx="20" cy="9.5" r=".5" fill={c} opacity=".3"/><circle cx="15.5" cy="4.5" r=".4" fill={c} opacity=".2"/></svg>,
+  },
 ];
 
-const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
-/* ── Component ────────────────────────────────────────────── */
+const fmt12 = (t) => {
+  if (!t) return '--:--';
+  const [hh, mm] = t.split(':').map(Number);
+  if (isNaN(hh) || isNaN(mm)) return '--:--';
+  const h12 = hh === 0 ? 12 : hh > 12 ? hh - 12 : hh;
+  return `${String(h12).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+};
+
 export default function PrayerTimesBar() {
   const [now, setNow] = useState(new Date());
 
@@ -83,130 +52,105 @@ export default function PrayerTimesBar() {
 
     const cm = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
 
-    const fmt12 = (t) => {
-      if (!t) return '--:--';
-      const [hh, mm] = t.split(':').map(Number);
-      if (isNaN(hh) || isNaN(mm)) return '--:--';
-      const h12 = hh === 0 ? 12 : hh > 12 ? hh - 12 : hh;
-      return `${String(h12).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    };
-
-    const fmtPeriod = (t) => {
-      if (!t) return '';
-      const [hh] = t.split(':').map(Number);
-      return hh >= 12 ? 'م' : 'ص';
-    };
-
     const items = PRAYERS.map((p) => {
-      const raw = pt?.[p.key] || '';
+      const raw = pt?.[p.k] || '';
       const parsed = parseTime(raw);
       const mins = parsed?.totalMinutes ?? 0;
-      return { ...p, raw, time: fmt12(raw), period: fmtPeriod(raw), mins };
+      return { ...p, raw, time: fmt12(raw), mins };
     });
 
-    // Determine active prayer
-    let activeIdx = 0;
+    let ai = -1;
     for (let i = items.length - 1; i >= 0; i--) {
-      if (cm >= items[i].mins && items[i].mins > 0) {
-        activeIdx = i;
-        break;
-      }
+      if (cm >= items[i].mins && items[i].mins > 0) { ai = i; break; }
     }
-    const nextIdx = (activeIdx + 1) % items.length;
+    if (ai === -1) ai = 0;
+    const ni = (ai + 1) % items.length;
+    const acc = items[ni].a;
 
-    // Progress calculation
-    const curMins = items[activeIdx].mins;
-    let nextMins = items[nextIdx].mins;
-    if (nextMins <= curMins) nextMins += 1440;
-    const gap = nextMins - curMins;
-    const elapsed = cm - curMins;
-    const progress = gap > 0 ? Math.min(100, Math.max(0, (elapsed / gap) * 100)) : 0;
+    let nm = items[ni].mins;
+    let cam = items[ai].mins;
+    if (nm <= cam) nm += 1440;
+    const gap = nm - cam;
+    const el = cm - cam;
+    const prog = gap > 0 ? Math.min(100, Math.max(0, (el / gap) * 100)) : 0;
 
-    // Remaining time
-    let remaining = nextMins - cm;
-    if (remaining < 0) remaining += 1440;
-    const remH = Math.floor(remaining / 60);
-    const remM = Math.floor(remaining % 60);
+    let rem = nm - cm;
+    if (rem < 0) rem += 1440;
+    const rH = Math.floor(rem / 60);
+    const rM = Math.floor(rem % 60);
+    const rS = Math.floor((rem * 60) % 60);
 
-    return {
-      items,
-      activeIdx,
-      nextIdx,
-      progress,
-      remH,
-      remM,
-      dayName: DAYS_AR[now.getDay()],
-      dateStr: now.toLocaleDateString('ar-SA', { day: 'numeric', month: 'long' }),
-      nextPrayerName: items[nextIdx]?.label || '',
-    };
+    return { items, ai, ni, acc, prog, rH, rM, rS };
   }, [now]);
 
   if (!data) return null;
 
+  const { items, ai, ni, acc, prog, rH, rM, rS } = data;
+
   return (
-    <div className="ptb-container">
-      {/* Header: Date + Countdown */}
-      <div className="ptb-header">
-        <div className="ptb-date">
-          <span className="ptb-day">{data.dayName}</span>
-          <span className="ptb-date-text">{data.dateStr}</span>
-        </div>
-        <div className="ptb-countdown">
-          <span className="ptb-countdown-label">
-            {data.nextPrayerName} بعد
-          </span>
-          <span className="ptb-countdown-time">
-            {data.remH > 0 && <>{data.remH} س و </>}
-            {data.remM} د
-          </span>
-        </div>
-      </div>
+    <div className="ptb">
+      <div className="ptb-card">
+        <div className="ptb-line" />
 
-      {/* Prayer Times Grid */}
-      <div className="ptb-grid">
-        {data.items.map((prayer, i) => {
-          const isActive = i === data.activeIdx;
-          const isNext = i === data.nextIdx;
-          const isPassed = i < data.activeIdx;
-
-          return (
-            <div
-              key={prayer.key}
-              className={[
-                'ptb-item',
-                isActive && 'ptb-item--active',
-                isNext && 'ptb-item--next',
-                isPassed && 'ptb-item--passed',
-              ].filter(Boolean).join(' ')}
-            >
-              <div className="ptb-item-icon">
-                <PrayerIcon
-                  type={prayer.icon}
-                  size={isActive ? 24 : 18}
-                  color={
-                    isActive
-                      ? '#d4a853'
-                      : isPassed
-                        ? 'rgba(255,255,255,0.2)'
-                        : 'rgba(255,255,255,0.55)'
-                  }
-                />
-              </div>
-              <span className="ptb-item-label">{prayer.label}</span>
-              <span className="ptb-item-time">{prayer.time}</span>
-              <span className="ptb-item-ampm">{prayer.period}</span>
-              {isActive && <span className="ptb-item-dot" />}
+        <div className="ptb-head">
+          <div className="ptb-date">
+            <span className="ptb-day">{DAYS[now.getDay()]}</span>
+            <span className="ptb-dt">{now.toLocaleDateString('ar-SA', { day: 'numeric', month: 'long' })}</span>
+          </div>
+          <div className="ptb-countdown">
+            <span className="ptb-cd-label">
+              <span className="ptb-cd-dot" style={{ background: acc, boxShadow: `0 0 6px ${acc}66` }} />
+              الصلاة القادمة
+            </span>
+            <div className="ptb-cd-row">
+              <span className="ptb-cd-name" style={{ color: acc }}>{items[ni]?.n}</span>
+              <span className="ptb-cd-time" style={{ color: acc }}>
+                {rH > 0 && <>{rH}<small>سا</small> </>}
+                {String(rM).padStart(2, '0')}<small>د</small>{' '}
+                {String(rS).padStart(2, '0')}<small>ث</small>
+              </span>
             </div>
-          );
-        })}
-      </div>
+          </div>
+        </div>
 
-      {/* Progress Bar */}
-      <div className="ptb-progress-track">
-        <div
-          className="ptb-progress-fill"
-          style={{ width: `${data.progress}%` }}
-        />
+        <div className="ptb-grid">
+          {items.map((p, i) => {
+            const isActive = i === ai;
+            const isNext = i === ni;
+            const isPassed = !isActive && !isNext && i < ni;
+            const isFuture = !isActive && !isNext && !isPassed;
+
+            let cls = 'ptb-i';
+            if (isActive) cls += ' active';
+            else if (isNext) cls += ' next';
+            else if (isPassed) cls += ' passed';
+            else cls += ' future';
+
+            const ic = isActive ? '#e8d5a0' : isNext ? p.a : isPassed ? 'rgba(255,255,255,.15)' : 'rgba(255,255,255,.4)';
+            const sz = isActive ? 22 : isNext ? 20 : 16;
+
+            return (
+              <div key={p.k} className={cls} style={{ '--accent': p.a, animationDelay: `${i * 0.04}s` }}>
+                {isNext && <span className="ptb-ring" />}
+                <div className="ptb-ico">
+                  <div style={{ width: sz, height: sz }}>{p.ico(ic)}</div>
+                </div>
+                <span className="ptb-nm" style={isActive ? { color: '#e8d5a0' } : undefined}>{p.n}</span>
+                <div className="ptb-tc">
+                  <span className="ptb-tm" style={isActive ? { color: '#f0deb5' } : undefined}>{p.time}</span>
+                  <span className="ptb-ap">{parseInt(p.time.split(':')[0]) >= 12 ? 'م' : 'ص'}</span>
+                </div>
+                {isActive && <span className="ptb-tag" style={{ background: 'rgba(232,213,160,.08)', color: '#e8d5a0', border: '1px solid rgba(232,213,160,.1)' }}>الحالية</span>}
+                {isNext && <span className="ptb-tag" style={{ background: `${p.a}0d`, color: p.a, border: `1px solid ${p.a}15` }}>القادمة</span>}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="ptb-prog">
+          <div className="ptb-prog-fill" style={{ width: `${prog}%`, background: `linear-gradient(90deg,${acc}33,${acc})` }} />
+          <div className="ptb-prog-dot" style={{ left: `${prog}%`, background: acc, '--prog-accent': acc }} />
+        </div>
       </div>
     </div>
   );

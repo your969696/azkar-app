@@ -15,9 +15,39 @@ function load(key, fallback = []) {
 }
 function save(key, data) { localStorage.setItem(key, JSON.stringify(data)); }
 
-export function getMeds() { return load(KEYS.meds); }
+export function getMeds() {
+  const meds = load(KEYS.meds);
+  const seen = new Map();
+  const clean = [];
+  for (const m of meds) {
+    const key = m.name.toLowerCase();
+    if (seen.has(key)) {
+      const old = seen.get(key);
+      if (m.pillsLeft > old.pillsLeft) { seen.set(key, m); }
+    } else { seen.set(key, m); }
+  }
+  for (const m of meds) {
+    if (seen.get(m.name.toLowerCase()) === m) clean.push(m);
+  }
+  if (clean.length !== meds.length) save(KEYS.meds, clean);
+  return clean;
+}
 export function saveMeds(meds) { save(KEYS.meds, meds); }
-export function getDoses() { return load(KEYS.doses); }
+export function getDoses() {
+  const doses = load(KEYS.doses);
+  const meds = load(KEYS.meds);
+  const medIds = new Set(meds.map(m => m.id));
+  const seen = new Set();
+  const clean = [];
+  for (const d of doses) {
+    if (!seen.has(d.id) && medIds.has(d.medId)) {
+      seen.add(d.id);
+      clean.push(d);
+    }
+  }
+  if (clean.length !== doses.length) save(KEYS.doses, clean);
+  return clean;
+}
 export function saveDoses(doses) { save(KEYS.doses, doses); }
 export function getConfig() { return load(KEYS.config, { patient: '', pEmail: '', caregiver: '', cEmail: '', thresholdLow: 10, thresholdCrit: 5, lateMin: 30, remindBefore: 5 }); }
 export function saveConfig(cfg) { save(KEYS.config, cfg); }
@@ -35,7 +65,8 @@ export function getMedByName(name) { return DRUG_DB.find(d => d.name.toLowerCase
 
 export function generateDoses(med) {
   if (med.schedule === 'asNeeded') return [];
-  const doses = getDoses();
+  const existing = getDoses();
+  const newDoses = [];
   const now = new Date();
   for (let d = 0; d < 8; d++) {
     const date = new Date(now); date.setDate(date.getDate() + d);
@@ -49,13 +80,13 @@ export function generateDoses(med) {
     }
     med.doseTimes.forEach(time => {
       const doseId = med.id + '_' + dateStr + '_' + time;
-      if (!doses.find(x => x.id === doseId)) {
-        doses.push({ id: doseId, medId: med.id, date: dateStr, time, pills: med.pillsPerDose, status: 'pending', createdAt: new Date().toISOString() });
+      if (!existing.find(x => x.id === doseId)) {
+        newDoses.push({ id: doseId, medId: med.id, date: dateStr, time, pills: med.pillsPerDose, status: 'pending', createdAt: new Date().toISOString() });
       }
     });
   }
-  saveDoses(doses);
-  return doses;
+  saveDoses([...existing, ...newDoses]);
+  return newDoses;
 }
 
 export function checkInteractions(medName1, medName2) {
@@ -307,7 +338,8 @@ function incrementDailyEmailCount() {
 }
 
 export function getPendingBatches() {
-  const doses = getDoses().filter(d => d.status === 'pending');
+  const todayStr = new Date().toISOString().split('T')[0];
+  const doses = getDoses().filter(d => d.status === 'pending' && d.date === todayStr);
   const meds = getMeds();
   const groups = {};
   doses.forEach(d => {
@@ -379,7 +411,8 @@ export function playReminderSound(type) {
 }
 
 export function checkMedReminders() {
-  const doses = getDoses().filter(d => d.status === 'pending');
+  const todayStr = new Date().toISOString().split('T')[0];
+  const doses = getDoses().filter(d => d.status === 'pending' && d.date === todayStr);
   const meds = getMeds();
   const now = new Date();
   const curMin = now.getHours() * 60 + now.getMinutes();
